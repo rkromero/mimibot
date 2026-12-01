@@ -5,12 +5,19 @@ import { es } from 'date-fns/locale'
 import { cn } from '@/lib/utils'
 import type { LeadWithContact, PipelineStage } from '@/types/db'
 import { nombreLead } from '@/lib/clientes/nombre'
+import AsignadoChip from '@/components/shared/AsignadoChip'
 
 type Props = {
   leads: LeadWithContact[]
   stages: PipelineStage[]
   loading: boolean
   onLeadClick: (id: string) => void
+  /** Selección múltiple (solo admin): si viene, aparecen las casillas */
+  seleccion?: {
+    ids: Set<string>
+    onToggle: (id: string) => void
+    onToggleTodos: (ids: string[]) => void
+  }
 }
 
 const sourceLabels: Record<string, string> = {
@@ -30,7 +37,7 @@ function relativeContact(date: Date | null | undefined): string {
   return formatDistanceToNow(date, { addSuffix: true, locale: es })
 }
 
-export default function LeadList({ leads, stages, loading, onLeadClick }: Props) {
+export default function LeadList({ leads, stages, loading, onLeadClick, seleccion }: Props) {
   if (loading) {
     return (
       <div className="flex-1 p-4 space-y-2">
@@ -49,8 +56,12 @@ export default function LeadList({ leads, stages, loading, onLeadClick }: Props)
     )
   }
 
+  const visibles = leads.map((l) => l.id)
+  const todosTildados = !!seleccion && visibles.length > 0 && visibles.every((id) => seleccion.ids.has(id))
+  const algunoTildado = !!seleccion && visibles.some((id) => seleccion.ids.has(id))
+
   return (
-    <div className="flex-1 overflow-auto">
+    <div className={cn('flex-1 overflow-auto', seleccion && seleccion.ids.size > 0 && 'pb-24')}>
       {/* Mobile card view */}
       <div className="md:hidden divide-y divide-border">
         {leads.map((lead) => {
@@ -58,13 +69,28 @@ export default function LeadList({ leads, stages, loading, onLeadClick }: Props)
           const lastContact = lead.lastContactedAt ? new Date(lead.lastContactedAt) : null
           const preview = lead.lastMessage?.body?.slice(0, 60) ?? null
           return (
-            <button
+            <div
               key={lead.id}
-              onClick={() => onLeadClick(lead.id)}
               className={cn(
-                'w-full flex items-start gap-3 px-4 py-4 text-left active:bg-accent/60 transition-colors',
+                'flex items-stretch',
+                seleccion?.ids.has(lead.id) && 'bg-accent/60',
                 lead.unreadCount > 0 && 'border-l-[3px] border-l-primary',
               )}
+            >
+            {seleccion && (
+              <label className="flex items-start pl-4 pt-4 pr-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={seleccion.ids.has(lead.id)}
+                  onChange={() => seleccion.onToggle(lead.id)}
+                  className="w-5 h-5 accent-primary"
+                  aria-label="Seleccionar lead"
+                />
+              </label>
+            )}
+            <button
+              onClick={() => onLeadClick(lead.id)}
+              className="flex-1 min-w-0 flex items-start gap-3 px-4 py-4 text-left active:bg-accent/60 transition-colors"
             >
               {/* Stage color dot */}
               <span
@@ -104,8 +130,10 @@ export default function LeadList({ leads, stages, loading, onLeadClick }: Props)
                 {preview && (
                   <p className="text-xs text-muted-foreground mt-1 truncate">{preview}</p>
                 )}
+                <AsignadoChip nombre={lead.assignedUser?.name} color={lead.assignedUser?.avatarColor} className="mt-1.5" />
               </div>
             </button>
+            </div>
           )
         })}
       </div>
@@ -114,6 +142,19 @@ export default function LeadList({ leads, stages, loading, onLeadClick }: Props)
       <table className="hidden md:table w-full text-sm">
         <thead className="sticky top-0 bg-background z-10 border-b border-border">
           <tr>
+            {seleccion && (
+              <th className="w-10 py-2.5 pl-3">
+                <input
+                  type="checkbox"
+                  checked={todosTildados}
+                  ref={(el) => { if (el) el.indeterminate = algunoTildado && !todosTildados }}
+                  onChange={() => seleccion.onToggleTodos(visibles)}
+                  className="w-4 h-4 accent-primary cursor-pointer"
+                  aria-label="Seleccionar todos"
+                  title="Seleccionar todos"
+                />
+              </th>
+            )}
             <th className="text-left py-2.5 px-3 font-medium text-muted-foreground">Nombre</th>
             <th className="text-left py-2.5 px-3 font-medium text-muted-foreground hidden sm:table-cell">Teléfono</th>
             <th className="text-left py-2.5 px-3 font-medium text-muted-foreground">Etapa</th>
@@ -129,8 +170,22 @@ export default function LeadList({ leads, stages, loading, onLeadClick }: Props)
               <tr
                 key={lead.id}
                 onClick={() => onLeadClick(lead.id)}
-                className="border-b border-border last:border-0 hover:bg-muted/40 cursor-pointer transition-colors"
+                className={cn(
+                  'border-b border-border last:border-0 hover:bg-muted/40 cursor-pointer transition-colors',
+                  seleccion?.ids.has(lead.id) && 'bg-accent/60',
+                )}
               >
+                {seleccion && (
+                  <td className="py-2.5 pl-3" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      checked={seleccion.ids.has(lead.id)}
+                      onChange={() => seleccion.onToggle(lead.id)}
+                      className="w-4 h-4 accent-primary cursor-pointer"
+                      aria-label="Seleccionar lead"
+                    />
+                  </td>
+                )}
                 <td className="py-2.5 px-3 font-medium text-foreground">
                   {nombreLead(lead.contact.name, lead.empresa).principal}
                   {nombreLead(lead.contact.name, lead.empresa).secundario && (
@@ -153,8 +208,8 @@ export default function LeadList({ leads, stages, loading, onLeadClick }: Props)
                     <span className="text-muted-foreground text-xs">{stage?.name ?? '—'}</span>
                   </span>
                 </td>
-                <td className="py-2.5 px-3 text-muted-foreground hidden md:table-cell">
-                  {lead.assignedUser?.name ?? '—'}
+                <td className="py-2.5 px-3 hidden md:table-cell">
+                  <AsignadoChip nombre={lead.assignedUser?.name} color={lead.assignedUser?.avatarColor} className="text-xs" />
                 </td>
                 <td className="py-2.5 px-3 hidden lg:table-cell">
                   <span className={cn('px-2 py-0.5 rounded-full text-xs font-medium', sourceColors[lead.source] ?? sourceColors['manual'])}>

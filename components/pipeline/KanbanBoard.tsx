@@ -19,6 +19,7 @@ import { useQuery, useMutation, useQueryClient, type InfiniteData } from '@tanst
 import KanbanColumn, { type ColumnPage } from './KanbanColumn'
 import LeadCard from './LeadCard'
 import LeadList from './LeadList'
+import AsignarLeadsBar from './AsignarLeadsBar'
 import PipelineFilters from './PipelineFilters'
 import CreateLeadModal from './CreateLeadModal'
 import BulkImportModal from './BulkImportModal'
@@ -60,6 +61,28 @@ export default function KanbanBoard({ stages, user }: Props) {
   // Vista de lista: filtro por etapa (chips arriba del listado), en celular y escritorio
   const [listStageId, setListStageId] = useState<string>('all')
   const canImport = user.role === 'admin' || user.role === 'gerente'
+  // Selección múltiple en la vista de lista para reasignar en bloque (solo admin)
+  const canAsignarMasivo = user.role === 'admin'
+  const [seleccionados, setSeleccionados] = useState<Set<string>>(() => new Set())
+  const toggleSeleccion = useCallback((id: string) => {
+    setSeleccionados((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }, [])
+  const toggleTodos = useCallback((ids: string[]) => {
+    setSeleccionados((prev) => {
+      const todos = ids.length > 0 && ids.every((id) => prev.has(id))
+      const next = new Set(prev)
+      for (const id of ids) {
+        if (todos) next.delete(id)
+        else next.add(id)
+      }
+      return next
+    })
+  }, [])
   const filtersKey = JSON.stringify(filters)
 
   const sensors = useSensors(
@@ -302,7 +325,16 @@ export default function KanbanBoard({ stages, user }: Props) {
             stages={stages}
             loading={leadsListQuery.isLoading}
             onLeadClick={setSelectedLeadId}
+            seleccion={canAsignarMasivo
+              ? { ids: seleccionados, onToggle: toggleSeleccion, onToggleTodos: toggleTodos }
+              : undefined}
           />
+          {canAsignarMasivo && (
+            <AsignarLeadsBar
+              seleccionados={[...seleccionados]}
+              onLimpiar={() => setSeleccionados(new Set())}
+            />
+          )}
         </>
       ) : (
         <div className="flex flex-1 overflow-x-auto overflow-y-hidden gap-0 border-t border-border">

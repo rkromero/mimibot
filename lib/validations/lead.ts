@@ -22,6 +22,17 @@ export const createLeadSchema = z.object({
   enviarApertura: z.boolean().optional(),
 })
 
+/** Asignación masiva: varios leads a un agente (null = dejarlos sin asignar). */
+export const ASIGNAR_LEADS_MAX = 500
+export const asignarLeadsSchema = z.object({
+  leadIds: z.array(z.string().uuid())
+    .min(1, 'Elegí al menos un lead')
+    .max(ASIGNAR_LEADS_MAX, `Máximo ${ASIGNAR_LEADS_MAX} leads por vez`)
+    .transform((ids) => [...new Set(ids)]),
+  assignedTo: z.string().uuid().nullable(),
+})
+export type AsignarLeadsInput = z.infer<typeof asignarLeadsSchema>
+
 export const updateLeadSchema = z.object({
   stageId: z.string().uuid().optional(),
   empresa: z.string().max(200).nullable().optional(),
