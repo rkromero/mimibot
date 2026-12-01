@@ -3,7 +3,7 @@ import { DrizzleAdapter } from '@auth/drizzle-adapter'
 import Credentials from 'next-auth/providers/credentials'
 import Resend from 'next-auth/providers/resend'
 import bcrypt from 'bcryptjs'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { users, accounts, sessions, verificationTokens } from '@/db/schema'
 import { loginSchema } from '@/lib/validations/auth'
@@ -41,7 +41,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             passwordHash: users.passwordHash,
           })
           .from(users)
-          .where(eq(users.email, parsed.data.email))
+          // El email no distingue mayúsculas: un usuario creado como
+          // "Julian@..." tiene que poder entrar escribiendo "julian@...".
+          .where(sql`lower(${users.email}) = ${parsed.data.email.trim().toLowerCase()}`)
           .limit(1)
           .then((r) => r[0])
 

@@ -15,7 +15,7 @@ import { esRolVentas } from '@/lib/authz/roles'
 
 const createUserSchema = z.object({
   name: z.string().min(2).max(100),
-  email: z.string().email(),
+  email: z.string().trim().toLowerCase().email(),
   password: z.string().min(8).max(100),
   role: z.enum(['admin', 'agent', 'gerente', 'vendedor', 'fabrica', 'repartidor', 'rtv', 'distribucion']).default('agent'),
 })
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: firstMessage }, { status: 400 })
       }
 
-      const existing = await db.query.users.findFirst({ where: eq(users.email, parsed.data.email) })
+      const existing = await db.query.users.findFirst({ where: sql`lower(${users.email}) = ${parsed.data.email}` })
       if (existing) {
         return NextResponse.json({ error: 'Ya existe un usuario con ese email' }, { status: 409 })
       }
