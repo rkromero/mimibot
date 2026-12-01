@@ -12,6 +12,8 @@ export function transcripcionHabilitada(): boolean {
 
 function extensionDe(mimeType: string): string {
   if (mimeType.includes('ogg')) return 'ogg'
+  // Grabaciones del navegador (pedido por voz): Chrome/Firefox graban webm
+  if (mimeType.includes('webm')) return 'webm'
   if (mimeType.includes('mp4') || mimeType.includes('m4a') || mimeType.includes('aac')) return 'm4a'
   if (mimeType.includes('mpeg') || mimeType.includes('mp3')) return 'mp3'
   if (mimeType.includes('wav')) return 'wav'

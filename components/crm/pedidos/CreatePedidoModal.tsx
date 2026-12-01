@@ -14,6 +14,11 @@ import ProductSheet from '@/components/crm/pedidos/ProductSheet'
 import WhatsappLinkButton from '@/components/shared/WhatsappLinkButton'
 import { tieneFlujoMetodoEntrega } from '@/lib/authz/roles'
 import MetodoEntregaStep from '@/components/crm/pedidos/MetodoEntregaStep'
+import DictarPedido from '@/components/crm/pedidos/voz/DictarPedido'
+import PreguntasVoz from '@/components/crm/pedidos/voz/PreguntasVoz'
+import type {
+  BorradorEntrada, BorradorPedido, CandidatoProducto, ClienteRef, ItemBorrador,
+} from '@/lib/pedidos/voz/tipos'
 import {
   ENTREGA_FORM_INICIAL,
   buildEntregaPayload,
@@ -80,6 +85,11 @@ export default function CreatePedidoModal({ clienteId, onClose, onPedidoCreado }
 
   // Método de entrega (paso compartido con el modal de muestra del lead)
   const [entregaForm, setEntregaForm] = useState<EntregaFormState>(ENTREGA_FORM_INICIAL)
+
+  // Pedido por voz: lo que el dictado no dejó claro (se resuelve en PreguntasVoz)
+  const [vozPendientes, setVozPendientes] = useState<ItemBorrador[]>([])
+  const [vozClienteCandidatos, setVozClienteCandidatos] = useState<ClienteRef[]>([])
+  const [vozDudas, setVozDudas] = useState<string[]>([])
 
   // Debounce the client search input (250 ms) for server-side search
   const [debouncedQuery, setDebouncedQuery] = useState(clienteQuery)
@@ -233,8 +243,109 @@ export default function CreatePedidoModal({ clienteId, onClose, onPedidoCreado }
     setItems(prev => prev.filter((_, i) => i !== idx))
   }
 
+  // ── Pedido por voz ─────────────────────────────────────────────────────
+  // admin y agentes (rtv es su clon); el resto no ve el botón
+  const puedeDictar = ['admin', 'agent', 'rtv'].includes(session?.user?.role ?? '')
+
+  // Lo que hay armado en el formulario, para que el dictado lo corrija
+  const borradorActual: BorradorEntrada = {
+    cliente: selectedClienteId ? { id: selectedClienteId, nombre: clienteNombre } : null,
+    items: [
+      ...items.map(i => ({
+        productoId: i.productoId,
+        nombre: i.productoNombre,
+        cantidad: i.cantidad,
+        precioUnitario: Number.isFinite(parseFloat(i.precioUnitario)) ? parseFloat(i.precioUnitario) : null,
+        textoOriginal: '',
+      })),
+      ...vozPendientes.map(p => ({
+        productoId: null,
+        nombre: null,
+        cantidad: p.cantidad,
+        precioUnitario: p.precioDictado ? p.precioUnitario : null,
+        textoOriginal: p.textoOriginal,
+      })),
+    ],
+    descuento,
+    costoEnvio: envioMonto,
+    observaciones: observaciones.trim() || null,
+  }
+
+  function itemDesdeVoz(productoId: string, nombre: string, cantidad: number, precio: number | null): SelectedItem {
+    return {
+      productoId,
+      productoNombre: nombre,
+      cantidad: Math.max(1, cantidad),
+      precioUnitario: precio != null ? String(precio) : '',
+    }
+  }
+
+  // Suma cantidades si el mismo producto quedó dos veces
+  function unirItems(lista: SelectedItem[]): SelectedItem[] {
+    const porId = new Map<string, SelectedItem>()
+    for (const it of lista) {
+      const previo = porId.get(it.productoId)
+      porId.set(it.productoId, previo ? { ...previo, cantidad: previo.cantidad + it.cantidad } : it)
+    }
+    return [...porId.values()]
+  }
+
+  function aplicarBorradorVoz(b: BorradorPedido) {
+    // El dictado (o la corrección) trae el pedido completo: reemplaza lo armado
+    const resueltos = b.items.filter(i => i.productoId && i.nombre)
+    setItems(unirItems(resueltos.map(i => itemDesdeVoz(i.productoId!, i.nombre!, i.cantidad, i.precioUnitario))))
+    setVozPendientes(b.items.filter(i => !i.productoId))
+    setDescuento(b.descuento)
+    setCostoEnvio(b.costoEnvio > 0 ? String(b.costoEnvio) : '')
+    setObservaciones(b.observaciones ?? '')
+
+    const dudas = [...b.dudas]
+    const sinCantidad = resueltos.filter(i => i.cantidad < 1)
+    if (sinCantidad.length > 0) dudas.push(`Revisá la cantidad de: ${sinCantidad.map(i => i.nombre).join(', ')}`)
+
+    // Abierto desde la ficha de un cliente: el cliente no cambia
+    if (clienteId) {
+      if (b.cliente && b.cliente.id !== clienteId) dudas.push(`Dictaste otro cliente (${b.cliente.nombre}); el pedido queda para el de esta ficha`)
+      setVozClienteCandidatos([])
+    } else if (b.cliente) {
+      if (b.cliente.id !== selectedClienteId) setEntregaForm(ENTREGA_FORM_INICIAL)
+      setSelectedClienteId(b.cliente.id)
+      setVozClienteCandidatos([])
+    } else {
+      setVozClienteCandidatos(b.clienteCandidatos)
+      if (!selectedClienteId && b.clienteCandidatos.length === 0 && !b.clienteTexto) dudas.push('No dijiste el cliente: elegilo de la lista')
+    }
+    setVozDudas(dudas)
+
+    const hayCliente = !!clienteId || !!b.cliente || !!selectedClienteId
+    setStep(hayCliente ? 1 : 0)
+  }
+
+  function elegirClienteVoz(c: ClienteRef) {
+    if (c.id !== selectedClienteId) setEntregaForm(ENTREGA_FORM_INICIAL)
+    setSelectedClienteId(c.id)
+    setVozClienteCandidatos([])
+    setStep(1)
+  }
+
+  function elegirProductoVoz(idx: number, p: CandidatoProducto) {
+    const pendiente = vozPendientes[idx]
+    if (!pendiente) return
+    const precio = pendiente.precioDictado ? pendiente.precioUnitario : p.precio
+    setItems(prev => unirItems([...prev, itemDesdeVoz(p.id, p.nombre, pendiente.cantidad, precio)]))
+    setVozPendientes(prev => prev.filter((_, i) => i !== idx))
+  }
+
+  function descartarPendienteVoz(idx: number) {
+    setVozPendientes(prev => prev.filter((_, i) => i !== idx))
+  }
+
   async function handleSubmit() {
     if (!selectedClienteId || items.length === 0) return
+    if (vozPendientes.length > 0) {
+      setError('Quedan productos dictados sin resolver: elegí cuál es o descartalos (arriba, en amarillo)')
+      return
+    }
     setIsPending(true)
     setError(null)
     try {
@@ -340,6 +451,9 @@ export default function CreatePedidoModal({ clienteId, onClose, onPedidoCreado }
                   setCondicionPago('contado')
                   setCostoEnvio('')
                   setEntregaForm(ENTREGA_FORM_INICIAL)
+                  setVozPendientes([])
+                  setVozClienteCandidatos([])
+                  setVozDudas([])
                 }}
                 className="w-full py-2 text-sm text-muted-foreground"
               >
@@ -384,6 +498,22 @@ export default function CreatePedidoModal({ clienteId, onClose, onPedidoCreado }
             onBack={() => step > 0 ? setStep(s => s - 1) : onClose()}
             onClose={onClose}
           />
+
+          {/* Pedido por voz: dictar arma el formulario; con pedido cargado, corrige */}
+          {puedeDictar && (
+            <>
+              <DictarPedido actual={borradorActual} onResultado={(b) => aplicarBorradorVoz(b)} />
+              <PreguntasVoz
+                clienteCandidatos={vozClienteCandidatos}
+                onElegirCliente={elegirClienteVoz}
+                pendientes={vozPendientes}
+                onElegirProducto={elegirProductoVoz}
+                onDescartar={descartarPendienteVoz}
+                dudas={vozDudas}
+                onCerrarDudas={() => setVozDudas([])}
+              />
+            </>
+          )}
 
           {/* ---- STEP 0: Cliente ---- */}
           {step === 0 && (
