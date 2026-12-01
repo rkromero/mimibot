@@ -9,6 +9,7 @@ import {
   EXPRESO_MUESTRA,
   extraerSenalesPostPropuesta,
   faltantesMuestra,
+  estadoMuestraCliente,
 } from '@/lib/claude/bot-post-propuesta-reglas'
 
 describe('armarSeccionPropuestaEnviada', () => {
@@ -66,7 +67,7 @@ describe('armarSeccionMuestra', () => {
       retiroFabricaInfo: null,
       datosLead: {},
     })
-    expect(entregada).toContain('Ya recibió una muestra')
+    expect(entregada).toContain('Ya retiró la muestra en fábrica')
     expect(entregada).toContain('llevala al primer pedido')
   })
 })
@@ -168,5 +169,32 @@ describe('faltantesMuestra / camposFichaDesdeMuestra / nota', () => {
     expect(s).toContain('[PEDIDO] seguido de [HANDOFF]')
     expect(s).toContain('descuento')
     expect(s).toContain('[RESUMEN]')
+  })
+})
+
+describe('estado de la muestra para el bot', () => {
+  const datosLead = {}
+  it('despachada por expreso no es recibida: pregunta si le llegó y no apura con el vencimiento', () => {
+    const s = armarSeccionMuestra({
+      yaCargada: { fecha: '01/11/2026', metodoEntrega: 'expreso', entregada: true, fechaEntrega: '05/11/2026' },
+      retiroFabricaInfo: null,
+      datosLead,
+    })
+    expect(estadoMuestraCliente({ entregada: true, metodoEntrega: 'expreso' })).toBe('en_viaje')
+    expect(s).toContain('ya salió por expreso')
+    expect(s).toContain('preguntale primero si ya le llegó')
+    expect(s).toContain('NO lo apures con el vencimiento')
+    expect(s).not.toContain('Ya recibió')
+  })
+
+  it('retirada en fábrica sí es recibida; sin despachar está en preparación', () => {
+    expect(estadoMuestraCliente({ entregada: true, metodoEntrega: 'retiro_fabrica' })).toBe('recibida')
+    const prep = armarSeccionMuestra({
+      yaCargada: { fecha: '01/11/2026', metodoEntrega: 'expreso', entregada: false },
+      retiroFabricaInfo: null,
+      datosLead,
+    })
+    expect(prep).toContain('Todavía NO salió')
+    expect(prep).toContain('NUNCA digas que ya salió')
   })
 })

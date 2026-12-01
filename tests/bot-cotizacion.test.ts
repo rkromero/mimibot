@@ -5,6 +5,7 @@ import {
   datosFormularioLead,
   extraerDatosCotizacion,
   parsearCantidad,
+  parsearGramajes,
   parsearPackaging,
 } from '@/lib/claude/bot-cotizacion'
 
@@ -202,5 +203,35 @@ describe('armarNotaPropuestaCreada', () => {
     expect(nota).toContain('NO se pudo enviar por WhatsApp: El lead no tiene conversación')
     expect(nota).toContain('Quedó en borrador: enviala desde la ficha del lead.')
     expect(nota).not.toContain('Propuesta enviada')
+  })
+})
+
+describe('varios gramajes', () => {
+  const opts = { gramajesDisponibles: [40, 60, 70, 80], gramajeDefault: 60 }
+
+  it('parsea la lista en el orden pedido y sin repetidos', () => {
+    expect(parsearGramajes('60 y 70')).toEqual([60, 70])
+    expect(parsearGramajes('70 g, 60 g / 70g')).toEqual([70, 60])
+    expect(parsearGramajes('60')).toEqual([60])
+    expect(parsearGramajes('-')).toEqual([])
+  })
+
+  it('con 60 y 70 arma dos propuestas (una principal y la otra aparte)', () => {
+    const r = extraerDatosCotizacion('Cantidad: 1000\nGramaje: 60, 70\nPackaging: cristal', opts)
+    expect(r).toEqual({ ok: true, datos: { cantidad: 1000, gramaje: 60, otrosGramajes: [70], packaging: 'cristal', supuestos: [] } })
+  })
+
+  it('saltea el gramaje sin receta y lo aclara', () => {
+    const r = extraerDatosCotizacion('Cantidad: 1000\nGramaje: 50 y 70\nPackaging: cristal', opts)
+    expect(r).toEqual({
+      ok: true,
+      datos: { cantidad: 1000, gramaje: 70, packaging: 'cristal', supuestos: ['no hay receta del cotizador para 50 g: no se cotizó'] },
+    })
+  })
+
+  it('el prompt explica cómo dejar varios gramajes', () => {
+    const s = armarSeccionCotizacion([60, 70])
+    expect(s).toContain('le llega una propuesta por cada gramaje')
+    expect(s).toContain('"Gramaje: 60, 70"')
   })
 })

@@ -22,6 +22,7 @@
 import { retomarTurnosBotPendientes } from '@/lib/claude/bot-debounce'
 import { processFollowUps } from '@/lib/followup/engine'
 import { procesarRecordatoriosSena } from '@/lib/followup/sena.engine'
+import { procesarClientesSinRespuesta } from '@/lib/followup/sin-respuesta.engine'
 import { procesarEnviosMasivosPendientes } from '@/lib/envios-masivos/procesar'
 
 const INTERVALO_FOLLOWUP_MS = 5 * 60 * 1000
@@ -81,6 +82,12 @@ export function registrarSchedulers(): void {
       if (n > 0) console.log(`[followup] recordatorios de seña enviados: ${n}`)
     } catch (err) {
       console.error('[followup] recordatorios de seña:', err)
+    }
+    try {
+      const n = await procesarClientesSinRespuesta()
+      if (n > 0) console.log(`[followup] avisos de cliente sin respuesta: ${n}`)
+    } catch (err) {
+      console.error('[followup] avisos de cliente sin respuesta:', err)
     }
   }
 

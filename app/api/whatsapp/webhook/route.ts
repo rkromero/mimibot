@@ -500,7 +500,7 @@ type WaStatus = NonNullable<WaWebhookPayload['entry'][number]['changes'][number]
 async function handleMessageStatus(st: WaStatus) {
   const msg = await db.query.messages.findFirst({
     where: eq(messages.waMessageId, st.id),
-    columns: { id: true, conversationId: true, waStatus: true },
+    columns: { id: true, conversationId: true, waStatus: true, body: true, contentType: true },
     with: {
       conversation: {
         columns: { leadId: true },
@@ -537,4 +537,23 @@ async function handleMessageStatus(st: WaStatus) {
     assignedTo: conv?.lead?.assignedTo ?? conv?.cliente?.asignadoA ?? null,
     status: nuevo,
   })
+
+  // Un mensaje de un lead que no le llegó (propuesta, plantilla de seguimiento,
+  // texto del bot): antes quedaba solo el tilde rojo y los seguimientos seguían
+  // como si lo hubiera recibido. Nota en el chat + push para reenviarlo.
+  if (nuevo === 'failed' && conv?.leadId) {
+    try {
+      const { avisarMensajeNoEntregado } = await import('@/lib/followup/sin-respuesta.engine')
+      await avisarMensajeNoEntregado({
+        leadId: conv.leadId,
+        conversationId: msg.conversationId,
+        assignedTo: conv.lead?.assignedTo ?? null,
+        contentType: msg.contentType,
+        body: msg.body,
+        waError,
+      })
+    } catch (e) {
+      console.error('[webhook] no se pudo avisar el mensaje no entregado:', e)
+    }
+  }
 }

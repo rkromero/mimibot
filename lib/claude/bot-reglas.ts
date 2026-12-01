@@ -187,6 +187,10 @@ export function conProductosExcluidosFijos(configurados: readonly string[] | nul
  * colores de envoltorio, dirección de la planta y lo que no hacemos. Va en el
  * prompt de calificación y en el de post-propuesta.
  */
+/** Mínimo mensual para hacer una receta / galletita exclusiva de un cliente. */
+export const MINIMO_RECETA_PERSONALIZADA_MES = 10_000
+const MINIMO_RECETA_TEXTO = String(MINIMO_RECETA_PERSONALIZADA_MES).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+
 export function armarSeccionDatosFijos(): string {
   return [
     '## Datos fijos (no inventes ni prometas otra cosa)',
@@ -199,11 +203,17 @@ export function armarSeccionDatosFijos(): string {
       'amabilidad y ofrecé lo que sí hacemos. No digas que se puede evaluar ni que más adelante sí.',
     '- Chocolate: usamos SOLO baño de repostería, nunca cobertura de chocolate. No lo menciones por tu cuenta; ' +
       'aclaralo únicamente si te preguntan qué chocolate usamos o si es cobertura o baño. Nunca digas que es cobertura.',
-    '- Receta e ingredientes: fabricamos SIEMPRE con nuestra receta y nuestros ingredientes. Nosotros compramos todo y ' +
-      'horneamos las tapas: el cliente no trae nada. NO aceptamos la receta del cliente, ni cambios de ingredientes, ni ' +
-      'agregar conservantes u otros ingredientes, ni materias primas que traiga él. Si lo pide, decile con amabilidad que ' +
-      'trabajamos con nuestra receta y que lo que personaliza es su marca y el packaging. No digas que se puede evaluar, ' +
-      'que lo ve un asesor ni que con más volumen sí, y no hables de NDA ni de pasarnos su receta.',
+    '- Receta e ingredientes: nosotros compramos todo y horneamos las tapas; el cliente NO trae ingredientes ni materias ' +
+      'primas (ni su dulce de leche, ni sus tapas, ni conservantes). Por defecto fabricamos con nuestra receta: lo que ' +
+      'personaliza es su marca y el packaging.',
+    `- Receta personalizada (tapa / galletita propia, sabor, receta del cliente o desarrollo a medida): SÍ se puede, pero ` +
+      `solo desde ${MINIMO_RECETA_TEXTO} alfajores POR MES, porque esa galletita se ` +
+      'produce solo para ese cliente. Decilo siempre con el número. Si llega a ese volumen por mes, decile que lo vemos con ' +
+      'el equipo, anotá en el [RESUMEN] "Receta personalizada: sí (<unidades por mes>)" y derivá: no prometas costos, ' +
+      'plazos de desarrollo ni que la receta queda "tal cual". Si no llega, ofrecé con amabilidad arrancar con nuestra ' +
+      `receta y contale que la personalizada se habilita desde ${MINIMO_RECETA_TEXTO} ` +
+      'por mes. Nunca digas otro mínimo (ni 1.000, ni 5.000, ni 20.000) y no hables de NDA. Esta regla reemplaza cualquier ' +
+      'otra indicación sobre recetas.',
     '- Alfajores: solo simples (NO triples) y el relleno es siempre dulce de leche. Gramajes: solo los que figuran como ' +
       'opciones para cotizar; no ofrezcas ni aceptes otros (45, 50, 65 g, etc.).',
     '- Mínimos: film cristal desde 300 unidades en total por pedido, y se pueden mezclar sabores libremente (por ejemplo ' +

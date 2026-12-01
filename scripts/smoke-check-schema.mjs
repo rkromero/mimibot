@@ -1,6 +1,7 @@
+import 'dotenv/config'
 import postgres from 'postgres'
 
-const sql = postgres('postgresql://postgres:DFwoGVwNDIRLIumSXCBVPoDMvsUzZUZJ@tramway.proxy.rlwy.net:58436/railway')
+const sql = postgres(process.env.DATABASE_URL)
 
 // Check columns in metas table
 const cols = await sql`

@@ -32,6 +32,7 @@ import { armarContextoLead, armarHistorialClaude, armarSeccionMedios } from './b
 import { armarSeccionDatosFijos, detectarPedidoMedios, extraerSenales } from './bot-reglas'
 import { elegirMedios, enviarMediosBot, listarMediosActivos, type MedioGaleria } from './bot-media'
 import { alertarEquipoBot, dejarNotaInternaBot } from './bot-alertas'
+import { apagarBotSistema, avisarFalloBot, botApagadoPorVendedor, cederAlVendedor, ultimaActivacionBot, vendedorEscribioDesde } from './bot-estado'
 import {
   armarNotaMuestraCargada,
   armarSeccionConocimiento,
@@ -72,7 +73,10 @@ export async function activarModoPostPropuesta(leadId: string): Promise<boolean>
     columns: { id: true, isOpen: true, botEnabled: true, botQualified: true },
   })
   if (!lead || !lead.isOpen) return false
-  if (botApagadoAMano(lead)) return false
+  // Apagado a mano: antes de calificar (los dos flags en false) o por un
+  // vendedor desde el panel después de calificar. Mandar la propuesta no lo
+  // vuelve a prender.
+  if (botApagadoAMano(lead) || await botApagadoPorVendedor(leadId)) return false
 
   await db
     .update(leads)
@@ -96,19 +100,8 @@ async function programarPreguntaPropuestaVistaBestEffort(leadId: string, propues
   }
 }
 
-/** Última vez que prendieron el bot (al mandar la propuesta o a mano desde el panel). */
-async function ultimaActivacionBot(leadId: string): Promise<Date | null> {
-  const row = await db.query.activityLog.findFirst({
-    where: and(eq(activityLog.leadId, leadId), eq(activityLog.action, 'bot_enabled')),
-    orderBy: [desc(activityLog.createdAt)],
-    columns: { createdAt: true },
-  })
-  return row?.createdAt ?? null
-}
-
-async function apagarBot(leadId: string, motivo: string): Promise<void> {
-  await db.update(leads).set({ botEnabled: false, updatedAt: new Date() }).where(eq(leads.id, leadId))
-  await db.insert(activityLog).values({ leadId, action: 'bot_disabled', metadata: { motivo } })
+async function apagarBot(lead: { id: string; assignedTo: string | null; stageId: string }, motivo: string): Promise<void> {
+  await apagarBotSistema(lead, motivo)
 }
 
 function fecha(d: Date | string | null | undefined): string | null {
@@ -122,12 +115,31 @@ function fecha(d: Date | string | null | undefined): string | null {
 
 /** Última propuesta enviada (o aceptada) del lead, lista para el prompt. */
 async function propuestaEnviadaDelLead(leadId: string): Promise<(PropuestaParaBot & { updatedAt: Date }) | null> {
-  const p = await db.query.propuestas.findFirst({
+  const filas = await db.query.propuestas.findMany({
     where: and(eq(propuestas.leadId, leadId), inArray(propuestas.estado, ['enviada', 'aceptada']), isNull(propuestas.deletedAt)),
     orderBy: [desc(propuestas.updatedAt)],
+    limit: 4,
     columns: { numero: true, cantidad: true, gramaje: true, packaging: true, vigenteHasta: true, resultado: true, updatedAt: true },
   })
+  const [p, ...resto] = filas
   if (!p) return null
+  // Si pidió cotizar en varios gramajes salieron varias propuestas juntas: el
+  // bot tiene que conocerlas todas (no solo la última).
+  const alternativas = resto
+    .filter((o) => o.gramaje !== p.gramaje && Math.abs(p.updatedAt.getTime() - o.updatedAt.getTime()) < 6 * 3600_000)
+    .map(aPropuestaParaBot)
+  return { ...aPropuestaParaBot(p), ...(alternativas.length > 0 ? { alternativas } : {}), updatedAt: p.updatedAt }
+}
+
+function aPropuestaParaBot(p: {
+  numero: number
+  cantidad: number
+  gramaje: number
+  packaging: 'cristal' | 'personalizado'
+  vigenteHasta: string
+  resultado: unknown
+  updatedAt: Date
+}): PropuestaParaBot {
   const parsed = propuestaResultadoSchema.safeParse(p.resultado)
   const escenarios = parsed.success
     ? parsed.data.escenarios.map((e) => ({ cantidad: e.cantidad, precioUnitNeto: e.precioUnitNeto, total: e.total, elegido: e.elegido }))
@@ -140,7 +152,6 @@ async function propuestaEnviadaDelLead(leadId: string): Promise<(PropuestaParaBo
     vigenteHasta: fecha(p.vigenteHasta),
     enviadaEl: fecha(p.updatedAt),
     escenarios,
-    updatedAt: p.updatedAt,
   }
 }
 
@@ -184,25 +195,14 @@ export async function procesarTurnoPostPropuesta(params: {
   // bot se apagaría solo otra vez en el primer turno.
   const reactivadoAt = await ultimaActivacionBot(leadId)
   const desde = Math.max(propuesta.updatedAt.getTime(), reactivadoAt?.getTime() ?? 0)
-  const vendedorEscribio = history.some(
-    (m) => m.senderType === 'agent' && m.contentType === 'text' && m.sentAt.getTime() > desde,
-  )
-  if (vendedorEscribio) {
-    await apagarBot(leadId, 'el vendedor tomó la conversación después de la propuesta')
-    await dejarNotaInternaBot({
-      leadId,
-      conversationId,
-      assignedTo,
-      texto:
-        'El bot se corrió porque alguien del equipo le escribió al cliente después de la propuesta: la charla queda en tus manos. ' +
-        'Si querés que el bot la siga él, prendelo de nuevo desde el panel del lead.',
-    })
+  if (vendedorEscribioDesde(history, desde)) {
+    await cederAlVendedor(lead, conversationId, 'post_propuesta')
     return true
   }
 
   const maxTurnos = config?.postPropuestaMaxTurns ?? POST_PROPUESTA_MAX_TURNS_DEFAULT
   if ((lead.botTurnCount ?? 0) >= maxTurnos) {
-    await apagarBot(leadId, 'límite de turnos del modo post-propuesta')
+    await apagarBot(lead, 'límite de turnos del modo post-propuesta')
     await dejarNotaInternaBot({
       leadId,
       conversationId,
@@ -242,7 +242,12 @@ export async function procesarTurnoPostPropuesta(params: {
     armarSeccionEsperaPropuesta(minutosDesdePropuesta),
     armarSeccionMuestra({
       yaCargada: muestra
-        ? { fecha: fecha(muestra.createdAt), metodoEntrega: muestra.metodoEntrega, entregada: muestra.entregadoAt !== null }
+        ? {
+            fecha: fecha(muestra.createdAt),
+            metodoEntrega: muestra.metodoEntrega,
+            entregada: muestra.entregadoAt !== null,
+            fechaEntrega: fecha(muestra.entregadoAt),
+          }
         : null,
       retiroFabricaInfo: config?.retiroFabricaInfo,
       datosLead: lead,
@@ -269,6 +274,7 @@ export async function procesarTurnoPostPropuesta(params: {
       .trim()
   } catch (err) {
     console.error('[bot] Claude error (post-propuesta):', err)
+    await avisarFalloBot(lead, conversationId, err)
     return true
   }
 
@@ -326,7 +332,7 @@ export async function procesarTurnoPostPropuesta(params: {
   }
 
   if (post.pedido || post.handoff) {
-    await apagarBot(leadId, post.pedido ? 'el cliente quiere hacer el primer pedido' : 'el bot derivó al vendedor')
+    await apagarBot(lead, post.pedido ? 'el cliente quiere hacer el primer pedido' : 'el bot derivó al vendedor')
     if (post.pedido) {
       // Chip "Nuevo pedido" en la tarjeta y columna "Pedido a cargar" hasta que el vendedor lo cargue
       try {

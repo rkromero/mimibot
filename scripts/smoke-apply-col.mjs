@@ -1,3 +1,4 @@
+import 'dotenv/config'
 /**
  * Applies only the metas column that the feature needs.
  * This is the targeted subset of 0012_fearless_grandmaster.sql
@@ -5,7 +6,7 @@
  */
 import postgres from 'postgres'
 
-const sql = postgres('postgresql://postgres:DFwoGVwNDIRLIumSXCBVPoDMvsUzZUZJ@tramway.proxy.rlwy.net:58436/railway')
+const sql = postgres(process.env.DATABASE_URL)
 
 try {
   // Add column if not exists (idempotent)

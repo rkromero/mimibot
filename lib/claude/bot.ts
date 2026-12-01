@@ -33,6 +33,7 @@ import { elegirMedios, enviarMediosBot, listarMediosActivos, type MedioGaleria }
 import { armarSeccionCotizacion, datosFormularioLead, GRAMAJE_DEFAULT_BOT } from './bot-cotizacion'
 import { listarGramajesCotizador } from './bot-propuesta'
 import { procesarTurnoPostPropuesta } from './bot-post-propuesta'
+import { avisarFalloBot, cederAlVendedor, ultimaActivacionBot, vendedorEscribioDesde } from './bot-estado'
 import {
   cerrarSinCalificar,
   derivarPorPedidoDeReunion,
@@ -100,8 +101,17 @@ export async function processBotTurn(params: {
     return
   }
 
-  const { systemPrompt, claudeMessages, mediosDisponibles } = await construirContextoBot(lead, config, conversationId)
+  const { systemPrompt, claudeMessages, mediosDisponibles, history } = await construirContextoBot(lead, config, conversationId)
   if (claudeMessages.length === 0) return
+
+  // Un vendedor le escribió a mano mientras el bot calificaba: la charla es
+  // suya y el bot no lo pisa (antes contestaba encima y a veces lo contradecía).
+  const reactivadoAt = await ultimaActivacionBot(leadId)
+  if (vendedorEscribioDesde(history, reactivadoAt?.getTime() ?? 0)) {
+    await cederAlVendedor(lead, conversationId, 'calificando')
+    return
+  }
+
   const ultimo = claudeMessages.at(-1)
   const ultimoDelUsuario = ultimo?.role === 'user' ? ultimo.content : ''
 
@@ -130,8 +140,9 @@ export async function processBotTurn(params: {
       .join('')
       .trim()
   } catch (err) {
-    // Claude falló — loguear y no responder. El lead queda para atención manual.
+    // Claude falló: no se responde, pero el equipo se entera (nota + push).
     console.error('[bot] Claude error:', err)
+    await avisarFalloBot(lead, conversationId, err)
     return
   }
 
@@ -231,6 +242,7 @@ export async function construirContextoBot(
   systemPrompt: string
   claudeMessages: Array<{ role: 'user' | 'assistant'; content: string }>
   mediosDisponibles: MedioGaleria[]
+  history: Array<typeof messages.$inferSelect>
 }> {
   const [history, mediosDisponibles, gramajes] = await Promise.all([
     db.query.messages.findMany({
@@ -296,7 +308,7 @@ export async function construirContextoBot(
     ),
     armarSeccionMedios([...new Set(mediosDisponibles.map((m) => m.categoria))]),
   ].filter(Boolean)
-  return { systemPrompt: partes.join('\n\n'), claudeMessages, mediosDisponibles }
+  return { systemPrompt: partes.join('\n\n'), claudeMessages, mediosDisponibles, history }
 }
 
 /**

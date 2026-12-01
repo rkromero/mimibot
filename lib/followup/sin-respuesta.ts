@@ -1,0 +1,94 @@
+/**
+ * Alerta "el cliente escribió y nadie le contestó": reglas puras.
+ *
+ * El problema más repetido en el historial de conversaciones: el bot deriva
+ * ("te contacta un asesor") o se corre porque habló un vendedor, y el cliente
+ * queda horas o semanas esperando. Después salía el "último intento" y el lead
+ * se cerraba como "sin respuesta" cuando el que no respondía éramos nosotros.
+ *
+ * Cuenta como respuesta nuestra un texto, audio, imagen o documento del
+ * vendedor o del bot. Las plantillas (seguimientos automáticos, envíos
+ * masivos, último seguimiento) y las notas internas NO cuentan: no contestan
+ * lo que preguntó. Lo que toca la base está en `sin-respuesta.engine.ts`.
+ */
+import { esAcuseDeRecibo } from './propuesta-vista'
+import { esRespuestaAutomatica } from './ultimo-seguimiento'
+
+const HORA_MS = 60 * 60 * 1000
+
+/** Primer aviso al vendedor asignado. */
+export const HORAS_AVISO_SIN_RESPUESTA = 3
+/** Segundo aviso (al asignado y a admins / gerentes). */
+export const HORAS_URGENTE_SIN_RESPUESTA = 24
+/** Más viejo que esto ya no se avisa (lead abandonado, lo resuelve el cierre). */
+export const DIAS_MAX_SIN_RESPUESTA = 14
+
+export type NivelSinRespuesta = 'aviso' | 'urgente'
+
+export type MensajeParaRespuesta = {
+  senderType: string
+  contentType: string
+  direction: string
+  body: string | null
+  sentAt: Date
+}
+
+/** ¿Este mensaje saliente contesta al cliente? */
+export function esRespuestaNuestra(m: Pick<MensajeParaRespuesta, 'senderType' | 'contentType' | 'direction'>): boolean {
+  if (m.direction !== 'outbound') return false
+  if (m.contentType === 'template' || m.contentType === 'internal_note') return false
+  return m.senderType === 'agent' || m.senderType === 'bot'
+}
+
+/**
+ * El mensaje del cliente que sigue sin respuesta, o null. Se mira desde el
+ * final: si lo último que importa es nuestro, no hay nada pendiente. Un
+ * "gracias" / "dale" o una respuesta automática de negocio al final no piden
+ * respuesta; en ese caso se mira si quedó algo anterior sin contestar.
+ */
+export function mensajeClienteSinRespuesta(
+  mensajes: ReadonlyArray<MensajeParaRespuesta>,
+  frasesAutomaticas: ReadonlyArray<string> = [],
+): MensajeParaRespuesta | null {
+  const orden = [...mensajes].sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime())
+  let pendiente: MensajeParaRespuesta | null = null
+  for (const m of orden) {
+    if (esRespuestaNuestra(m)) {
+      pendiente = null
+      continue
+    }
+    if (m.direction !== 'inbound') continue
+    const texto = m.contentType === 'text' ? m.body : null
+    if (m.contentType === 'text' && (esAcuseDeRecibo(texto) || esRespuestaAutomatica(texto, frasesAutomaticas))) continue
+    // El primero de la tanda sin contestar marca desde cuándo espera
+    if (!pendiente) pendiente = m
+  }
+  return pendiente
+}
+
+/** Qué aviso corresponde según cuánto hace que espera (null = todavía nada o ya es muy viejo). */
+export function nivelSinRespuesta(esperaDesde: Date, ahora: Date = new Date()): NivelSinRespuesta | null {
+  const horas = (ahora.getTime() - esperaDesde.getTime()) / HORA_MS
+  if (horas > DIAS_MAX_SIN_RESPUESTA * 24) return null
+  if (horas >= HORAS_URGENTE_SIN_RESPUESTA) return 'urgente'
+  if (horas >= HORAS_AVISO_SIN_RESPUESTA) return 'aviso'
+  return null
+}
+
+/** Texto de la nota interna del aviso. */
+export function textoAvisoSinRespuesta(nivel: NivelSinRespuesta, horas: number, botPrendido: boolean): string {
+  const tiempo = horas >= 48 ? `${Math.floor(horas / 24)} días` : `${Math.floor(horas)} hs`
+  const base = `El cliente escribió hace ${tiempo} y nadie le respondió.`
+  const bot = botPrendido ? ' El bot figura prendido pero no contestó: revisá la charla.' : ' El bot está apagado para este lead: contestale vos.'
+  return nivel === 'urgente' ? `URGENTE: ${base}${bot}` : `${base}${bot}`
+}
+
+/** Nombre corto de lo que no llegó, para la nota. */
+export function descripcionMensajeNoEntregado(contentType: string, body: string | null): string {
+  const b = body?.trim() ?? ''
+  if (/^Propuesta PROP-/i.test(b)) return `la propuesta ${b.replace(/^Propuesta\s*/i, '')}`
+  if (contentType === 'template') return `la plantilla "${b.slice(0, 60)}${b.length > 60 ? '…' : ''}"`
+  if (contentType === 'document') return `el documento "${b.slice(0, 60)}"`
+  if (contentType === 'image' || contentType === 'video' || contentType === 'audio') return 'el archivo adjunto'
+  return `el mensaje "${b.slice(0, 60)}${b.length > 60 ? '…' : ''}"`
+}

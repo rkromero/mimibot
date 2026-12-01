@@ -46,6 +46,8 @@ export type PropuestaParaBot = {
   /** DD/MM/AAAA, cuándo se mandó */
   enviadaEl: string | null
   escenarios: Array<{ cantidad: number; precioUnitNeto: number; total: number; elegido: boolean }>
+  /** Otras propuestas que salieron junto con esta (otro gramaje que pidió cotizar). */
+  alternativas?: PropuestaParaBot[]
 }
 
 /** Sección con los datos reales de la propuesta enviada (lo único que el bot puede afirmar sobre precios). */
@@ -64,6 +66,20 @@ export function armarSeccionPropuestaEnviada(p: PropuestaParaBot): string {
           (e.elegido ? ' (la cantidad que pidió)' : ''),
       )
     }
+  }
+  for (const a of p.alternativas ?? []) {
+    lineas.push(
+      `También le mandamos la propuesta ${formatNumeroPropuesta(a.numero)}: ${a.cantidad.toLocaleString('es-AR')} alfajores de ${a.gramaje} g, ` +
+        `packaging ${a.packaging}${a.vigenteHasta ? `, vigente hasta el ${a.vigenteHasta}` : ''}.`,
+    )
+    for (const e of a.escenarios) {
+      lineas.push(
+        `- ${a.gramaje} g, ${e.cantidad.toLocaleString('es-AR')} unidades: ${formatPesos(e.precioUnitNeto)} + IVA por alfajor, total ${formatPesos(e.total)}`,
+      )
+    }
+  }
+  if ((p.alternativas ?? []).length > 0) {
+    lineas.push('Pidió cotizar en varios gramajes y le llegó una propuesta por cada uno: si no dijo cuál prefiere, preguntale con cuál gramaje arranca.')
   }
   lineas.push(
     'Si pregunta por otra cantidad que no está acá, decile que el precio cambia según el volumen y que se lo pasás confirmado por escrito; no inventes un número.',
@@ -110,11 +126,31 @@ export type DatosEntregaLead = {
 }
 
 export type MuestraYaCargada = {
-  /** DD/MM/AAAA */
+  /** DD/MM/AAAA, cuándo se cargó */
   fecha: string | null
   metodoEntrega: string | null
+  /**
+   * El pedido de muestra figura como entregado. Ojo: con expreso eso quiere
+   * decir que se despachó (se le dio al transporte), NO que le llegó al
+   * cliente; con retiro en fábrica sí es que la retiró.
+   */
   entregada: boolean
+  /** DD/MM/AAAA, cuándo se despachó / retiró */
+  fechaEntrega?: string | null
 }
+
+/** Dónde está la muestra desde el punto de vista del cliente. */
+export type EstadoMuestraCliente = 'en_preparacion' | 'en_viaje' | 'recibida'
+
+export function estadoMuestraCliente(m: Pick<MuestraYaCargada, 'entregada' | 'metodoEntrega'>): EstadoMuestraCliente {
+  if (!m.entregada) return 'en_preparacion'
+  return m.metodoEntrega === 'retiro_fabrica' ? 'recibida' : 'en_viaje'
+}
+
+/** Mientras la muestra no llegó, el cliente no puede decidir: no se lo apura con el vencimiento. */
+export const LINEA_VIGENCIA_CON_MUESTRA =
+  'Mientras no haya probado la muestra, NO lo apures con el vencimiento de la propuesta ni le pidas que decida: ' +
+  'decile que los valores se le respetan hasta que la pruebe.'
 
 /**
  * Reglas de la muestra: cuándo ofrecerla, qué preguntar (retiro en fábrica o
@@ -130,11 +166,31 @@ export function armarSeccionMuestra(params: {
   const retiro = params.retiroFabricaInfo?.trim()
   const lineas = ['## Muestra']
   if (yaCargada) {
-    lineas.push(
-      yaCargada.entregada
-        ? `Ya recibió una muestra${yaCargada.fecha ? ` (cargada el ${yaCargada.fecha})` : ''}. No ofrezcas otra: preguntale qué le pareció y llevala al primer pedido.`
-        : `Ya tiene una muestra cargada${yaCargada.fecha ? ` el ${yaCargada.fecha}` : ''}${yaCargada.metodoEntrega === 'expreso' ? ', sale por expreso' : yaCargada.metodoEntrega === 'retiro_fabrica' ? ', la retira en fábrica' : ''}. No cargues otra ni vuelvas a pedir datos: si pregunta por ella, decile que está en preparación y que le avisamos cuando salga.`,
-    )
+    const estado = estadoMuestraCliente(yaCargada)
+    const cargada = yaCargada.fecha ? ` (cargada el ${yaCargada.fecha})` : ''
+    if (estado === 'recibida') {
+      lineas.push(
+        `Ya retiró la muestra en fábrica${yaCargada.fechaEntrega ? ` el ${yaCargada.fechaEntrega}` : ''}. No ofrezcas otra: ` +
+          'preguntale qué le pareció y llevala al primer pedido.',
+      )
+    } else if (estado === 'en_viaje') {
+      lineas.push(
+        `La muestra ya salió por expreso ${EXPRESO_MUESTRA}${yaCargada.fechaEntrega ? ` el ${yaCargada.fechaEntrega}` : ''}${cargada}. ` +
+          'El transporte tarda varios días y avisa cuando llega a la sucursal. NO des por hecho que la recibió: si en la charla ' +
+          'todavía no dijo que la tiene o que la probó, preguntale primero si ya le llegó, y recién después qué le pareció. ' +
+          'No ofrezcas otra muestra ni vuelvas a pedir datos de envío.',
+        LINEA_VIGENCIA_CON_MUESTRA,
+      )
+    } else {
+      const via =
+        yaCargada.metodoEntrega === 'expreso' ? ', sale por expreso' : yaCargada.metodoEntrega === 'retiro_fabrica' ? ', la retira en fábrica' : ''
+      lineas.push(
+        `Ya tiene una muestra cargada${yaCargada.fecha ? ` el ${yaCargada.fecha}` : ''}${via}. Todavía NO salió: está en preparación. No cargues otra, no la vuelvas ` +
+          'a ofrecer ni pidas datos de nuevo. Si pregunta por ella, decile que está en preparación y que le avisamos por acá ' +
+          'cuando salga. NUNCA digas que ya salió o que está en camino.',
+        LINEA_VIGENCIA_CON_MUESTRA,
+      )
+    }
     return lineas.join('\n')
   }
 

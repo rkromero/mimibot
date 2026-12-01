@@ -113,8 +113,10 @@ describe('registrarMuestraEntregada', () => {
     const r = await registrarMuestraEntregada(PEDIDO, 'admin')
     expect(r).toEqual({ procesado: true, etapaMovida: true, stageId: STAGE_ID })
 
-    expect(mockUpdateSet).toHaveBeenCalledTimes(1)
+    expect(mockUpdateSet).toHaveBeenCalledTimes(2)
     expect(mockUpdateSet.mock.calls[0]![0]).toMatchObject({ muestraEntregadaAt: ENTREGADO_AT, stageId: STAGE_ID })
+    // La propuesta se mantiene 14 días desde que sale la muestra
+    expect(mockUpdateSet.mock.calls[1]![0]).toMatchObject({ vigenteHasta: '2026-09-07' })
 
     expect(acciones()).toEqual(['note_added', 'stage_changed'])
     const nota = mockInsertValues.mock.calls[0]![0] as { leadId: string; userId: string; metadata: Record<string, unknown> }

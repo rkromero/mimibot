@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Bot, MessageSquare } from 'lucide-react'
 import { cn, relativeTime } from '@/lib/utils'
 import Avatar from '@/components/shared/Avatar'
+import AsignadoChip from '@/components/shared/AsignadoChip'
 import RecordatorioChip from '@/components/shared/RecordatorioChip'
 import LeadPanel from '@/components/lead/LeadPanel'
 import QuickReplies from '@/components/chat/QuickReplies'
@@ -105,8 +106,14 @@ export default function InboxView({ user }: Props) {
   // SSE para actualizar inbox en tiempo real
   useEffect(() => {
     const es = new EventSource('/api/realtime/stream')
-    es.onmessage = () => {
+    es.onmessage = (e) => {
       void queryClient.invalidateQueries({ queryKey: ['inbox'] })
+      // El panel del lead (bot ON/OFF, etapa, muestra) también cambia por
+      // automatismos del servidor: refrescar el lead del evento.
+      try {
+        const ev = JSON.parse(e.data as string) as { leadId?: string | null }
+        if (ev.leadId) void queryClient.invalidateQueries({ queryKey: ['lead', ev.leadId] })
+      } catch { /* evento sin JSON */ }
     }
     return () => es.close()
   }, [queryClient])
@@ -190,9 +197,13 @@ export default function InboxView({ user }: Props) {
               {panelEncabezado.secundario && (
                 <p className="text-xs text-muted-foreground truncate">{panelEncabezado.secundario}</p>
               )}
+              {selectedItem && (
+                <AsignadoChip nombre={selectedItem.assignedUserName} color={selectedItem.assignedUserColor} className="mt-0.5" />
+              )}
             </div>
             {selectedItem?.tipo === 'lead' && selectedItem.leadId && (
               <BotToggle
+                key={selectedItem.leadId}
                 leadId={selectedItem.leadId}
                 botEnabled={selectedItem.botEnabled ?? false}
               />
@@ -359,9 +370,12 @@ export default function InboxView({ user }: Props) {
                       {nombreLead(item.nombre, item.empresa).secundario}
                     </p>
                   )}
-                  <p className="text-xs text-muted-foreground truncate mt-0.5">
-                    {previewMessage(item)}
-                  </p>
+                  <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                    <p className="text-xs text-muted-foreground truncate flex-1 min-w-0">
+                      {previewMessage(item)}
+                    </p>
+                    <AsignadoChip nombre={item.assignedUserName} color={item.assignedUserColor} />
+                  </div>
                 </div>
               </div>
             ))
@@ -409,18 +423,28 @@ function BotToggle({ leadId, botEnabled }: { leadId: string; botEnabled: boolean
   const queryClient = useQueryClient()
   const [localEnabled, setLocalEnabled] = useState(botEnabled)
 
+  // El estado real cambia solo (el bot se apaga al derivar, se prende al
+  // mandar la propuesta) y el componente se reutiliza al cambiar de
+  // conversación: siempre se alinea con lo último que trajo el servidor.
+  useEffect(() => {
+    setLocalEnabled(botEnabled)
+  }, [botEnabled, leadId])
+
   async function toggle() {
     const newVal = !localEnabled
     setLocalEnabled(newVal)
     try {
-      await fetch(`/api/leads/${leadId}`, {
+      const res = await fetch(`/api/leads/${leadId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ botEnabled: newVal }),
       })
-      void queryClient.invalidateQueries({ queryKey: ['inbox'] })
+      if (!res.ok) throw new Error('no se pudo cambiar el bot')
     } catch {
       setLocalEnabled(!newVal)
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: ['inbox'] })
+      void queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
     }
   }
 

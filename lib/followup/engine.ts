@@ -18,6 +18,8 @@ import {
   motivoParaOmitirSeguimientoPropuesta,
   botApagadoAMano,
   MOTIVO_BOT_APAGADO_A_MANO,
+  plantillaDiceAyer,
+  diasCalendarioAR,
 } from './propuesta'
 import { SLUG_ETAPA_PROPUESTA_ENVIADA } from '@/lib/leads/propuesta-enviada'
 import {
@@ -57,9 +59,14 @@ import {
   esRespuestaAutomatica,
 } from './ultimo-seguimiento'
 import { esPasoCadencia, procesarPasoCadencia, programarCadenciaPropuesta } from './propuesta-cadencia.engine'
+import { ultimaPropuestaNoLlego } from './sin-respuesta.engine'
+import { mensajeClienteSinRespuesta } from './sin-respuesta'
+import { botApagadoPorVendedor } from '@/lib/claude/bot-estado'
 
 /** Plantilla de respaldo del seguimiento de propuesta si en Ajustes no se eligió otra. */
 const PROPUESTA_TEMPLATE_DEFAULT = 'seguimiento_propuesta'
+/** Misma plantilla sin "ayer": va cuando la propuesta no salió el día anterior. */
+export const PROPUESTA_TEMPLATE_SIN_AYER = 'seguimiento_propuesta_sin_ayer'
 
 /** Deja programado el próximo toque de la cadencia post-propuesta (best-effort). */
 async function seguirCadenciaPropuesta(leadId: string): Promise<void> {
@@ -402,7 +409,7 @@ export async function programarSeguimientoPropuesta(leadId: string): Promise<voi
     columns: { id: true, isOpen: true, botEnabled: true, botQualified: true },
   })
   if (!lead || !lead.isOpen) return
-  if (botApagadoAMano(lead)) {
+  if (botApagadoAMano(lead) || await botApagadoPorVendedor(lead.id)) {
     await db.insert(activityLog).values({
       leadId,
       action: 'follow_up_cancelled',
@@ -629,7 +636,7 @@ export async function programarSeguimientoMuestra(leadId: string, entregadaAt: D
     columns: { id: true, isOpen: true, botEnabled: true, botQualified: true },
   })
   if (!lead || !lead.isOpen) return
-  if (botApagadoAMano(lead)) {
+  if (botApagadoAMano(lead) || await botApagadoPorVendedor(lead.id)) {
     await db.insert(activityLog).values({
       leadId,
       action: 'follow_up_cancelled',
@@ -713,7 +720,7 @@ async function procesarSeguimientoMuestra(
     ultimoMensajeHumanoAt,
     limite: limitePosponerMuestra(seguimientoOriginal),
     enEtapaMuestra: etapaMuestra ? lead.stageId === etapaMuestra.id : null,
-    botApagadoAMano: botApagadoAMano(lead),
+    botApagadoAMano: botApagadoAMano(lead) || await botApagadoPorVendedor(lead.id),
     horario,
   })
   if (accion.tipo === 'omitir') {
@@ -825,8 +832,18 @@ async function motivoParaOmitirEnvioPropuesta(
   return motivoParaOmitirSeguimientoPropuesta({
     mensajesDelClienteDesdeProgramado,
     enEtapaPropuesta,
-    botApagadoAMano: botApagadoAMano(lead),
+    botApagadoAMano: botApagadoAMano(lead) || await botApagadoPorVendedor(lead.id),
   })
+}
+
+/** Cuándo salió la última propuesta (registro propuesta_enviada). */
+async function envioPropuestaAt(leadId: string): Promise<Date | null> {
+  const row = await db.query.activityLog.findFirst({
+    where: and(eq(activityLog.leadId, leadId), eq(activityLog.action, 'propuesta_enviada')),
+    orderBy: [desc(activityLog.createdAt)],
+    columns: { createdAt: true },
+  })
+  return row?.createdAt ?? null
 }
 
 async function nombreVendedorParaSeguimiento(lead: typeof leads.$inferSelect): Promise<string | null> {
@@ -876,6 +893,11 @@ async function procesarSeguimientoPropuesta(
     await seguirCadenciaPropuesta(lead.id)
     return
   }
+  // El PDF no le llegó: no se le pregunta si lo vio (el vendedor ya tiene el aviso para reenviarlo)
+  if (await ultimaPropuestaNoLlego(conversation.id)) {
+    await marcar('cancelled', { motivo: 'la propuesta no le llegó al cliente (WhatsApp la rechazó)' })
+    return
+  }
   const contact = await db.query.contacts.findFirst({ where: eq(contacts.id, lead.contactId), columns: { name: true } })
   const vendedorNombre = await nombreVendedorParaSeguimiento(lead)
   const clienteNombre = contact?.name ?? null
@@ -890,18 +912,34 @@ async function procesarSeguimientoPropuesta(
     contentType = 'text'
     waMessageId = await sendTextMessage(conversation.waContactPhone, body)
   } else {
-    const templateName = config?.propuestaTemplateName?.trim() || PROPUESTA_TEMPLATE_DEFAULT
     const templateLang = config?.propuestaTemplateLang ?? 'es'
-    const tmpl = templateName
-      ? await db.query.whatsappTemplates.findFirst({
-          where: and(
-            eq(whatsappTemplates.name, templateName),
-            eq(whatsappTemplates.language, templateLang),
-            eq(whatsappTemplates.status, 'APPROVED'),
-          ),
-          columns: { bodyText: true, variables: true },
-        })
-      : null
+    const buscarPlantilla = (name: string) =>
+      db.query.whatsappTemplates.findFirst({
+        where: and(
+          eq(whatsappTemplates.name, name),
+          eq(whatsappTemplates.language, templateLang),
+          eq(whatsappTemplates.status, 'APPROVED'),
+        ),
+        columns: { bodyText: true, variables: true },
+      })
+    let templateName = config?.propuestaTemplateName?.trim() || PROPUESTA_TEMPLATE_DEFAULT
+    let tmpl = templateName ? await buscarPlantilla(templateName) : null
+
+    // La plantilla aprobada dice "la cotización que te mandé ayer": solo se usa
+    // si la propuesta salió el día anterior. Si no (se pospuso, salió hoy o
+    // hace días), va la versión sin "ayer"; si esa todavía no está aprobada en
+    // Meta, se saltea y sigue la cadencia (recordatorio del día 3).
+    const enviadaAt = await envioPropuestaAt(lead.id)
+    if (tmpl && plantillaDiceAyer(tmpl.bodyText) && enviadaAt && diasCalendarioAR(enviadaAt, new Date()) !== 1) {
+      const sinAyer = await buscarPlantilla(PROPUESTA_TEMPLATE_SIN_AYER)
+      if (!sinAyer || plantillaDiceAyer(sinAyer.bodyText)) {
+        await marcar('cancelled', { motivo: `la plantilla dice "ayer", la propuesta no salió ayer y "${PROPUESTA_TEMPLATE_SIN_AYER}" no está aprobada` })
+        await seguirCadenciaPropuesta(lead.id)
+        return
+      }
+      templateName = PROPUESTA_TEMPLATE_SIN_AYER
+      tmpl = sinAyer
+    }
 
     if (!tmpl || !templateName) {
       // Sin plantilla de respaldo: nota interna para que el vendedor lo mande a mano
@@ -1283,6 +1321,19 @@ export async function prepararUltimoSeguimiento(
     columns: { id: true, waContactPhone: true },
   })
   if (!conversation?.waContactPhone) return noDisponible('El lead no tiene conversación de WhatsApp')
+
+  // "No tuve respuesta" a alguien que está esperando que le contestemos lo
+  // pierde: en el historial 1 de cada 3 últimos seguimientos salió así y el
+  // lead se cerró como "sin respuesta" cuando el que no respondía éramos nosotros.
+  const recientes = await db.query.messages.findMany({
+    where: eq(messages.conversationId, conversation.id),
+    orderBy: [desc(messages.sentAt)],
+    limit: 60,
+    columns: { senderType: true, contentType: true, direction: true, body: true, sentAt: true },
+  })
+  if (mensajeClienteSinRespuesta(recientes, config?.respuestasAutomaticasFrases ?? [])) {
+    return noDisponible('El cliente escribió y todavía no le respondimos: contestale antes de mandar el último seguimiento')
+  }
 
   const tmpl = await db.query.whatsappTemplates.findFirst({
     where: and(

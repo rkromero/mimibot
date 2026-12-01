@@ -7,9 +7,17 @@ import type { PackagingCotizacion } from '@/lib/cotizador/calculo'
 
 export const GRAMAJE_DEFAULT_BOT = 60
 
+/** Tope de propuestas que se arman juntas cuando pide varios gramajes. */
+export const MAX_GRAMAJES_POR_COTIZACION = 3
+
 export type DatosCotizacionBot = {
   cantidad: number
   gramaje: number
+  /**
+   * Si pidió cotizar en más de un gramaje (ej. 60 y 70 g): los demás, en
+   * orden. Se arma una propuesta (un PDF) por gramaje, así queda el trackeo.
+   */
+  otrosGramajes?: number[]
   packaging: PackagingCotizacion
   /** Aclaraciones para la nota interna (gramaje por defecto, packaging asumido) */
   supuestos: string[]
@@ -71,6 +79,7 @@ export function armarSeccionCotizacion(
   formulario: DatosFormularioLead | null = null,
 ): string {
   const gramajes = [...new Set(gramajesDisponibles)].sort((a, b) => a - b)
+  const ejemploVarios = gramajes.length >= 2 ? `${gramajes[0]} g y ${gramajes[1]} g` : '60 g y 70 g'
   const opciones = gramajes.length > 0 ? gramajes.map((g) => `${g} g`).join(', ') : `${gramajeDefault} g`
   const cantidadForm = formulario?.cantidad?.trim()
   const packagingForm = formulario?.packaging?.trim()
@@ -85,11 +94,14 @@ export function armarSeccionCotizacion(
     '## Datos para cotizar',
     'La propuesta por escrito se arma sola con tres datos. Antes de cerrar asegurate de tenerlos:',
     lineaCantidad,
-    `- Gramaje por alfajor. Opciones: ${opciones}. Si no lo menciona o le da igual, es ${gramajeDefault} g: no insistas.`,
+    `- Gramaje por alfajor. Opciones: ${opciones}. Si no lo menciona o le da igual, es ${gramajeDefault} g: no insistas. ` +
+      `Si pide precio en más de un gramaje (por ejemplo ${ejemploVarios}), cotizamos cada uno: le llega una propuesta por cada ` +
+      `gramaje (hasta ${MAX_GRAMAJES_POR_COTIZACION}). Solo gramajes de las opciones; si pide uno que no está, decile cuáles hay. ` +
+      'No ofrezcas varios gramajes ni varias cantidades por tu cuenta y no prometas otras opciones que no sean estas.',
     lineaPackaging,
     'En el bloque [RESUMEN] final incluí SIEMPRE estas tres líneas, cada una en su renglón y con este formato exacto:',
     'Cantidad: <número de alfajores> (o "Cantidad: -" si no la dijo)',
-    `Gramaje: <número en gramos> (o "Gramaje: -" si no lo dijo)`,
+    `Gramaje: <número en gramos> (o "Gramaje: -" si no lo dijo; si pidió varios, separados por coma: "Gramaje: ${ejemploVarios.replace(/ g/g, '').replace(' y ', ', ')}")`,
     'Packaging: cristal | personalizado (o "Packaging: -" si no lo dijo)',
   ].join('\n')
 }
@@ -134,6 +146,21 @@ export function parsearCantidad(texto: string | null | undefined): number | null
   return n > 0 ? n : null
 }
 
+/**
+ * Gramajes de la línea del [RESUMEN]: "60", "60 g", "60 y 70", "60, 70 g",
+ * "60g / 70g". Sin repetidos y en el orden en que los pidió. Ignora números
+ * que no pueden ser un gramaje (cantidades, porcentajes).
+ */
+export function parsearGramajes(texto: string | null | undefined): number[] {
+  if (!texto) return []
+  const salida: number[] = []
+  for (const m of texto.matchAll(/\d+(?:[.,]\d+)?/g)) {
+    const n = Math.round(Number(m[0].replace(',', '.')))
+    if (n >= 10 && n <= 300 && !salida.includes(n)) salida.push(n)
+  }
+  return salida
+}
+
 /** "cristal" / "personalizado" a partir de lo que escribió el bot; null si no se entiende. */
 export function parsearPackaging(texto: string | null | undefined): PackagingCotizacion | null {
   if (!texto) return null
@@ -171,22 +198,33 @@ export function extraerDatosCotizacion(
   if (cantidad === null) return { ok: false, motivo: 'el bot no relevó la cantidad de alfajores' }
 
   const gramajeTexto = leerLinea(resumen, RE_GRAMAJE)
-  let gramaje: number
+  const pedidos = gramajeTexto === null ? [] : parsearGramajes(gramajeTexto)
+  let elegidos: number[]
   if (gramajeTexto === null) {
-    gramaje = gramajeDefault
+    elegidos = [gramajeDefault]
     supuestos.push(`gramaje no indicado: se cotizó ${gramajeDefault} g`)
+  } else if (pedidos.length === 0) {
+    elegidos = [gramajeDefault]
+    supuestos.push(`gramaje "${gramajeTexto}" no se entendió: se cotizó ${gramajeDefault} g`)
   } else {
-    const g = parsearCantidad(gramajeTexto)
-    if (g === null) {
-      gramaje = gramajeDefault
-      supuestos.push(`gramaje "${gramajeTexto}" no se entendió: se cotizó ${gramajeDefault} g`)
-    } else {
-      gramaje = g
+    elegidos = pedidos
+  }
+  const hayLista = opts.gramajesDisponibles.length > 0
+  if (hayLista) {
+    const sinReceta = elegidos.filter((g) => !opts.gramajesDisponibles.includes(g))
+    elegidos = elegidos.filter((g) => opts.gramajesDisponibles.includes(g))
+    if (elegidos.length === 0) {
+      return { ok: false, motivo: `no hay receta del cotizador para ${sinReceta.map((g) => `${g} g`).join(' ni ')}` }
+    }
+    if (sinReceta.length > 0) {
+      supuestos.push(`no hay receta del cotizador para ${sinReceta.map((g) => `${g} g`).join(' ni ')}: no se cotizó`)
     }
   }
-  if (opts.gramajesDisponibles.length > 0 && !opts.gramajesDisponibles.includes(gramaje)) {
-    return { ok: false, motivo: `no hay receta del cotizador para ${gramaje} g` }
+  if (elegidos.length > MAX_GRAMAJES_POR_COTIZACION) {
+    supuestos.push(`pidió ${elegidos.length} gramajes: se cotizaron los primeros ${MAX_GRAMAJES_POR_COTIZACION}`)
+    elegidos = elegidos.slice(0, MAX_GRAMAJES_POR_COTIZACION)
   }
+  const [gramaje, ...otrosGramajes] = elegidos as [number, ...number[]]
 
   const packagingTexto = leerLinea(resumen, RE_PACKAGING)
   let packaging = parsearPackaging(packagingTexto)
@@ -201,7 +239,10 @@ export function extraerDatosCotizacion(
     )
   }
 
-  return { ok: true, datos: { cantidad, gramaje, packaging, supuestos } }
+  return {
+    ok: true,
+    datos: { cantidad, gramaje, ...(otrosGramajes.length > 0 ? { otrosGramajes } : {}), packaging, supuestos },
+  }
 }
 
 export function formatNumeroPropuesta(n: number): string {

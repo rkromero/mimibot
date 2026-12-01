@@ -1,6 +1,11 @@
+import 'dotenv/config'
 import postgres from 'postgres'
 
-const sql = postgres('postgresql://postgres:DFwoGVwNDIRLIumSXCBVPoDMvsUzZUZJ@tramway.proxy.rlwy.net:58436/railway')
+if (!process.env.DATABASE_URL) {
+  console.error('Falta DATABASE_URL (cargala en .env)')
+  process.exit(1)
+}
+const sql = postgres(process.env.DATABASE_URL)
 
 const now = new Date()
 const anio = now.getFullYear()

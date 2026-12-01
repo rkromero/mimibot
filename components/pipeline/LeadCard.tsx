@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { cn, relativeTime, formatPhone } from '@/lib/utils'
-import Avatar from '@/components/shared/Avatar'
+import AsignadoChip from '@/components/shared/AsignadoChip'
 import TagBadge from '@/components/shared/TagBadge'
 import ConfirmDeleteModal from '@/components/shared/ConfirmDeleteModal'
 import { Trash2, FlaskConical, ShoppingCart } from 'lucide-react'
@@ -190,13 +190,7 @@ export default function LeadCard({ lead, onClick, isDragging }: Props) {
                 {lead.unreadCount > 99 ? '99+' : lead.unreadCount}
               </span>
             )}
-            {lead.assignedUser && (
-              <Avatar
-                name={lead.assignedUser.name ?? '?'}
-                color={lead.assignedUser.avatarColor}
-                size="sm"
-              />
-            )}
+            <AsignadoChip nombre={lead.assignedUser?.name} color={lead.assignedUser?.avatarColor} />
           </div>
         </div>
       </div>

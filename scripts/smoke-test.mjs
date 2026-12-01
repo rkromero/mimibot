@@ -1,10 +1,11 @@
+import 'dotenv/config'
 /**
  * Smoke test script for "% Cobertura cartera" feature
  * Runs against Railway DB directly
  */
 import postgres from 'postgres'
 
-const DB_URL = 'postgresql://postgres:DFwoGVwNDIRLIumSXCBVPoDMvsUzZUZJ@tramway.proxy.rlwy.net:58436/railway'
+const DB_URL = process.env.DATABASE_URL
 const sql = postgres(DB_URL)
 
 const ADMIN_ID   = 'f19f35ff-4234-4c8b-a16b-cdc15d7378b1'

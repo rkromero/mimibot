@@ -10,7 +10,7 @@
  * Que la persona haya contestado NO corta la cadencia (muchos dicen "gracias,
  * lo veo" y se enfrían): si la charla está viva cuando le toca salir, se espera
  * a 48 hs de silencio. Se corta si el lead avanzó de etapa (muestra, pedido),
- * se cerró, o el bot está apagado a mano. Lo que toca la base está en
+ * se cerró, el bot está apagado a mano o hay una muestra pedida en camino. Lo que toca la base está en
  * `propuesta-cadencia.engine.ts`.
  */
 import {
@@ -111,6 +111,9 @@ export function siguientePasoCadencia(params: {
   return { paso: REASON_PROPUESTA_VENCE, at }
 }
 
+/** Motivo de omisión cuando hay una muestra en preparación. */
+export const MOTIVO_MUESTRA_PENDIENTE = 'tiene una muestra pedida que todavía no le llegó'
+
 export type AccionCadencia =
   | { tipo: 'enviar' }
   | { tipo: 'omitir'; motivo: string }
@@ -119,6 +122,10 @@ export type AccionCadencia =
 /**
  * Qué hacer cuando le toca salir a un toque:
  * - lead cerrado, fuera de "Propuesta enviada" o con el bot apagado a mano → omitir;
+ * - hay una muestra pedida que todavía no salió → omitir: el recordatorio le
+ *   ofrecería otra muestra y el aviso de vencimiento lo apuraría a decidir
+ *   sin haberla probado (al salir la muestra el lead pasa a "Muestra enviada",
+ *   la vigencia se extiende y sigue el seguimiento de la muestra);
  * - la propuesta ya no está vigente → omitir;
  * - alguien (cliente o vendedor) escribió hace menos de 48 hs → posponer a 48 hs
  *   de ese mensaje, salvo que eso pase del límite (entonces se omite).
@@ -130,10 +137,13 @@ export function decidirPasoCadencia(params: {
   enEtapaPropuesta: boolean | null
   botApagadoAMano: boolean
   propuestaVigente: boolean
+  /** Muestra cargada (no cancelada) que todavía no se despachó ni se retiró. */
+  muestraPendiente?: boolean
   horario?: HorarioPermitido
 }): AccionCadencia {
   if (params.botApagadoAMano) return { tipo: 'omitir', motivo: 'el bot está apagado a mano en esta conversación' }
   if (params.enEtapaPropuesta === false) return { tipo: 'omitir', motivo: 'el lead ya no está en "Propuesta enviada"' }
+  if (params.muestraPendiente) return { tipo: 'omitir', motivo: MOTIVO_MUESTRA_PENDIENTE }
   if (!params.propuestaVigente) return { tipo: 'omitir', motivo: 'la propuesta ya no está vigente' }
 
   const ultimo = params.ultimoMensajeHumanoAt

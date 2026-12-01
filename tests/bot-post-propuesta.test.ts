@@ -36,7 +36,13 @@ vi.mock('@/db', () => ({
     query: {
       leads: { findFirst: mockFindLead },
       botConfig: { findFirst: mockFindConfig },
-      propuestas: { findFirst: mockFindPropuesta },
+      propuestas: {
+        findFirst: mockFindPropuesta,
+        findMany: async (...a: unknown[]) => {
+          const p = await mockFindPropuesta(...a)
+          return p ? [p] : []
+        },
+      },
       messages: { findMany: mockFindMessages },
       botMedia: { findMany: mockFindMedia },
       tags: { findFirst: vi.fn().mockResolvedValue({ id: 'tag-np' }) },

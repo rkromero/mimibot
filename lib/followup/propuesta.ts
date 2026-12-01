@@ -117,3 +117,14 @@ export const MOTIVO_BOT_APAGADO_A_MANO = 'el bot está apagado a mano en esta co
 export function botApagadoAMano(lead: { botEnabled: boolean; botQualified: boolean }): boolean {
   return !lead.botEnabled && !lead.botQualified
 }
+
+/** La plantilla del seguimiento habla de "ayer" (la aprobada en Meta dice "la cotización que te mandé ayer"). */
+export function plantillaDiceAyer(texto: string | null | undefined): boolean {
+  return /\bayer\b/i.test(texto ?? '')
+}
+
+/** Días calendario (hora Argentina) entre dos instantes: mismo día = 0, ayer = 1. */
+export function diasCalendarioAR(desde: Date, hasta: Date): number {
+  const dia = (d: Date) => Math.floor((d.getTime() - 3 * HORA_MS) / (24 * HORA_MS))
+  return dia(hasta) - dia(desde)
+}

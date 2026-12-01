@@ -18,6 +18,7 @@ import {
   extraerDatosCotizacion,
   formatNumeroPropuesta,
   GRAMAJE_DEFAULT_BOT,
+  type DatosCotizacionBot,
   type DatosFormularioLead,
 } from './bot-cotizacion'
 
@@ -86,44 +87,28 @@ export async function crearPropuestaAutomatica(params: {
     }
 
     const { datos } = extraccion
-    const propuesta = await crearPropuesta(
-      leadId,
-      { cantidad: datos.cantidad, gramaje: datos.gramaje, packaging: datos.packaging, descuentoManualPct: 0 },
-      assignedTo,
-    )
-
-    const parsed = propuestaResultadoSchema.safeParse(propuesta.resultado)
-    const total = parsed.success ? (parsed.data.escenarios.find((e) => e.elegido)?.total ?? null) : null
-    const vigente = /^(\d{4})-(\d{2})-(\d{2})$/.exec(propuesta.vigenteHasta)
-    const vigenteHasta = vigente ? `${vigente[3]}/${vigente[2]}/${vigente[1]}` : null
-
-    // Sale por WhatsApp al toque (PDF como documento) y el lead pasa a
-    // "Propuesta enviada" con su seguimiento. Si falla, queda en borrador.
-    let errorEnvio: string | null = null
-    try {
-      await enviarPropuestaDesdeBot(propuesta.id, assignedTo)
-    } catch (err) {
-      console.error('[bot] la propuesta se creó pero no se pudo enviar:', err)
-      errorEnvio = err instanceof Error ? err.message : 'error desconocido'
+    // Una propuesta (un PDF) por gramaje pedido: cada una con su número y su
+    // seguimiento en la ficha. Si falla una, las otras igual salen.
+    const gramajesACotizar = [datos.gramaje, ...(datos.otrosGramajes ?? [])]
+    for (const [i, gramaje] of gramajesACotizar.entries()) {
+      const datosGramaje = { ...datos, gramaje, otrosGramajes: undefined, supuestos: i === 0 ? datos.supuestos : [] }
+      if (gramajesACotizar.length === 1) {
+        await crearYEnviarUna({ leadId, conversationId, assignedTo, nombreContacto, datos: datosGramaje })
+        continue
+      }
+      try {
+        await crearYEnviarUna({ leadId, conversationId, assignedTo, nombreContacto, datos: datosGramaje })
+      } catch (err) {
+        console.error(`[bot] no se pudo crear la propuesta automática de ${gramaje} g:`, err)
+        const detalle = err instanceof Error ? err.message : 'error desconocido'
+        await dejarNotaInternaBot({
+          leadId,
+          conversationId,
+          assignedTo,
+          texto: `No se pudo crear la propuesta automática de ${gramaje} g (${detalle}). Cotizala a mano desde la ficha del lead.`,
+        })
+      }
     }
-
-    const numeroFmt = formatNumeroPropuesta(propuesta.numero)
-    await dejarNotaInternaBot({
-      leadId,
-      conversationId,
-      assignedTo,
-      texto: armarNotaPropuestaCreada({ numero: propuesta.numero, datos, total, vigenteHasta, errorEnvio }),
-    })
-    await alertarEquipoBot({
-      conversationId,
-      assignedTo,
-      titulo: errorEnvio
-        ? `Propuesta ${numeroFmt} creada, falta enviarla a ${nombreContacto ?? 'un lead'}`
-        : `Propuesta ${numeroFmt} enviada a ${nombreContacto ?? 'un lead'}`,
-      cuerpo: errorEnvio
-        ? `No se pudo mandar por WhatsApp: enviala desde la ficha.`
-        : `${datos.cantidad} alfajores de ${datos.gramaje} g, ${datos.packaging}. El lead pasó a Propuesta enviada.`,
-    })
   } catch (err) {
     console.error('[bot] no se pudo crear la propuesta automática:', err)
     const detalle = err instanceof Error ? err.message : 'error desconocido'
@@ -138,4 +123,52 @@ export async function crearPropuestaAutomatica(params: {
       console.error('[bot] tampoco se pudo dejar la nota de la propuesta automática:', err2)
     }
   }
+}
+
+async function crearYEnviarUna(params: {
+  leadId: string
+  conversationId: string
+  assignedTo: string
+  nombreContacto: string | null
+  datos: DatosCotizacionBot
+}): Promise<void> {
+  const { leadId, conversationId, assignedTo, nombreContacto, datos } = params
+  const propuesta = await crearPropuesta(
+    leadId,
+    { cantidad: datos.cantidad, gramaje: datos.gramaje, packaging: datos.packaging, descuentoManualPct: 0 },
+    assignedTo,
+  )
+
+  const parsed = propuestaResultadoSchema.safeParse(propuesta.resultado)
+  const total = parsed.success ? (parsed.data.escenarios.find((e) => e.elegido)?.total ?? null) : null
+  const vigente = /^(\d{4})-(\d{2})-(\d{2})$/.exec(propuesta.vigenteHasta)
+  const vigenteHasta = vigente ? `${vigente[3]}/${vigente[2]}/${vigente[1]}` : null
+
+  // Sale por WhatsApp al toque (PDF como documento) y el lead pasa a
+  // "Propuesta enviada" con su seguimiento. Si falla, queda en borrador.
+  let errorEnvio: string | null = null
+  try {
+    await enviarPropuestaDesdeBot(propuesta.id, assignedTo)
+  } catch (err) {
+    console.error('[bot] la propuesta se creó pero no se pudo enviar:', err)
+    errorEnvio = err instanceof Error ? err.message : 'error desconocido'
+  }
+
+  const numeroFmt = formatNumeroPropuesta(propuesta.numero)
+  await dejarNotaInternaBot({
+    leadId,
+    conversationId,
+    assignedTo,
+    texto: armarNotaPropuestaCreada({ numero: propuesta.numero, datos, total, vigenteHasta, errorEnvio }),
+  })
+  await alertarEquipoBot({
+    conversationId,
+    assignedTo,
+    titulo: errorEnvio
+      ? `Propuesta ${numeroFmt} creada, falta enviarla a ${nombreContacto ?? 'un lead'}`
+      : `Propuesta ${numeroFmt} enviada a ${nombreContacto ?? 'un lead'}`,
+    cuerpo: errorEnvio
+      ? `No se pudo mandar por WhatsApp: enviala desde la ficha.`
+      : `${datos.cantidad} alfajores de ${datos.gramaje} g, ${datos.packaging}. El lead pasó a Propuesta enviada.`,
+  })
 }

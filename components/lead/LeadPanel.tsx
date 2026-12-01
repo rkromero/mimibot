@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCrmEvents } from '@/lib/realtime/use-crm-events'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { X, Bot, Phone, ExternalLink, Mail, MapPin, CreditCard, ShoppingBag, Package, Zap, ArrowLeft, FlaskConical } from 'lucide-react'
 import RespuestasRapidasPanel from '@/components/chat/RespuestasRapidasPanel'
@@ -12,6 +13,7 @@ import { cn } from '@/lib/utils'
 import { formatFechaHoraAR } from '@/lib/dates'
 import Link from 'next/link'
 import Avatar from '@/components/shared/Avatar'
+import AsignadoChip from '@/components/shared/AsignadoChip'
 import LeadDetails from './LeadDetails'
 import ActivityLogPanel from './ActivityLogPanel'
 import ChatFeed from '@/components/chat/ChatFeed'
@@ -227,14 +229,26 @@ export default function LeadPanel({
     void queryClient.invalidateQueries({ queryKey: ['leads-list'] })
   }, [loadedLeadId, queryClient])
 
+  // El bot se prende y se apaga solo (deriva, propuesta enviada, vendedor que
+  // toma la charla): con cada evento del lead se vuelve a leer su estado para
+  // que el switch y el "Bot activo" no queden viejos.
+  const onEventoCrm = useCallback((ev: Record<string, unknown>) => {
+    if (leadId && ev.leadId === leadId) void queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
+  }, [leadId, queryClient])
+  useCrmEvents(!isClienteMode && !!leadId, onEventoCrm)
+
   async function toggleBot() {
     if (!lead || !leadId) return
-    await fetch(`/api/leads/${leadId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ botEnabled: !lead.botEnabled }),
-    })
-    void queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
+    try {
+      await fetch(`/api/leads/${leadId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ botEnabled: !lead.botEnabled }),
+      })
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
+      void queryClient.invalidateQueries({ queryKey: ['inbox'] })
+    }
   }
 
   // ── Mobile mode ──────────────────────────────────────────────────────────────
@@ -353,6 +367,9 @@ export default function LeadPanel({
                 </>
               ) : (
                 'WhatsApp'
+              )}
+              {!isClienteMode && lead && (
+                <AsignadoChip nombre={lead.assignedUser?.name} color={lead.assignedUser?.avatarColor} className="ml-1" />
               )}
             </p>
           </div>
@@ -598,6 +615,11 @@ export default function LeadPanel({
           >
             <X size={15} />
           </button>
+        </div>
+
+        <div className="flex items-center justify-between px-4 py-2 border-b border-border">
+          <span className="text-xs text-muted-foreground">Asignado a</span>
+          <AsignadoChip nombre={lead.assignedUser?.name} color={lead.assignedUser?.avatarColor} className="text-xs" />
         </div>
 
         {(tagList.length > 0 || lead.botGrado) && (

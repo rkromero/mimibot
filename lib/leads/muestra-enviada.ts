@@ -1,6 +1,6 @@
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull, lt } from 'drizzle-orm'
 import { db, type Db } from '@/db'
-import { leads, pedidos, pipelineStages, activityLog } from '@/db/schema'
+import { leads, pedidos, pipelineStages, activityLog, propuestas } from '@/db/schema'
 import { publishCrmEvent } from '@/lib/realtime/broker'
 import { formatFechaInstanteAR } from '@/lib/dates'
 import { muestraRequiereAviso } from './muestra-aviso'
@@ -127,11 +127,57 @@ export async function registrarMuestraEntregada(
 
   if (pedido.remitoFotoUrl) await enviarAvisoAutomatico(lead.id, userId, drizzleDb)
 
+  // La propuesta solía vencer antes de que el cliente probara la muestra (la
+  // muestra tarda días en salir y la propuesta dura una semana): se le
+  // respetan los valores hasta unos días después de que la reciba.
+  if (lead.isOpen) {
+    try {
+      await extenderVigenciaPorMuestra(lead.id, fecha, userId, drizzleDb)
+    } catch (err) {
+      console.warn(`[muestra-enviada] No se pudo extender la vigencia de la propuesta del lead ${lead.id}:`, err)
+    }
+  }
+
   // A los N días de entregada, si no escribió: plantilla "¿qué te pareció?"
   // y el bot sigue la charla hacia el primer pedido.
   if (lead.isOpen) await programarSeguimientoPostMuestra(lead.id, fecha)
 
   return { procesado: true, etapaMovida: mover, stageId: etapa?.id ?? null }
+}
+
+/** Días que se mantiene la propuesta desde que sale (o se retira) la muestra. */
+export const DIAS_VIGENCIA_TRAS_MUESTRA = 14
+
+/** "YYYY-MM-DD" (Argentina) `dias` después de `desde`. */
+export function fechaVigenciaTrasMuestra(desde: Date, dias: number = DIAS_VIGENCIA_TRAS_MUESTRA): string {
+  return new Date(desde.getTime() - 3 * 3600_000 + dias * 86400_000).toISOString().slice(0, 10)
+}
+
+/** Corre hacia adelante el vencimiento de las propuestas enviadas del lead (nunca lo acorta). */
+async function extenderVigenciaPorMuestra(leadId: string, desde: Date, userId: string, drizzleDb: Db): Promise<void> {
+  const nueva = fechaVigenciaTrasMuestra(desde)
+  const filas = await drizzleDb
+    .update(propuestas)
+    .set({ vigenteHasta: nueva, updatedAt: new Date() })
+    .where(and(
+      eq(propuestas.leadId, leadId),
+      inArray(propuestas.estado, ['enviada', 'borrador']),
+      isNull(propuestas.deletedAt),
+      lt(propuestas.vigenteHasta, nueva),
+    ))
+    .returning({ numero: propuestas.numero })
+  if (filas.length === 0) return
+  const [y, m, d] = nueva.split('-')
+  await drizzleDb.insert(activityLog).values({
+    leadId,
+    userId,
+    action: 'note_added',
+    metadata: {
+      sistema: true,
+      motivo: 'vigencia_extendida_por_muestra',
+      texto: `Salió la muestra: la propuesta (${filas.map((f) => `#${f.numero}`).join(', ')}) se mantiene hasta el ${d}/${m}/${y} para que la pruebe antes de decidir.`,
+    },
+  })
 }
 
 /** Best-effort: la entrega de fábrica no depende del motor de seguimientos. */

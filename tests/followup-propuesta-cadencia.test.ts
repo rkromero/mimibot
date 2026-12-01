@@ -11,6 +11,7 @@ import {
   formatVigencia,
   limiteAvisoVencimiento,
   siguientePasoCadencia,
+  MOTIVO_MUESTRA_PENDIENTE,
 } from '@/lib/followup/propuesta-cadencia'
 
 // Propuesta enviada el 04/11 14:10 Argentina (17:10Z), vigente hasta el 11/11
@@ -84,5 +85,10 @@ describe('decidirPasoCadencia', () => {
     expect(decidirPasoCadencia({ ...base, enEtapaPropuesta: false }).tipo).toBe('omitir')
     expect(decidirPasoCadencia({ ...base, botApagadoAMano: true }).tipo).toBe('omitir')
     expect(decidirPasoCadencia({ ...base, propuestaVigente: false }).tipo).toBe('omitir')
+  })
+
+  it('omite mientras la muestra pedida no salió (no ofrece otra ni lo apura con el vencimiento)', () => {
+    expect(decidirPasoCadencia({ ...base, muestraPendiente: true })).toEqual({ tipo: 'omitir', motivo: MOTIVO_MUESTRA_PENDIENTE })
+    expect(decidirPasoCadencia({ ...base, muestraPendiente: false }).tipo).not.toBe('omitir')
   })
 })

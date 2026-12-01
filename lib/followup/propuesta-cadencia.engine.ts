@@ -7,10 +7,10 @@
  * libre o lo tiene otro paso de la propuesta: nunca pisa un "último
  * seguimiento", una muestra ni una indagación.
  */
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import {
-  activityLog, contacts, conversations, followUpConfig, leads, messages, pipelineStages, propuestas, whatsappTemplates,
+  activityLog, contacts, conversations, followUpConfig, leads, messages, pedidos, pipelineStages, propuestas, whatsappTemplates,
 } from '@/db/schema'
 import { publishCrmEvent } from '@/lib/realtime/broker'
 import { buildBodyComponents, sendTemplateMessage } from '@/lib/whatsapp/client'
@@ -18,6 +18,8 @@ import { primerNombre } from '@/lib/whatsapp/variables'
 import { SLUG_ETAPA_PROPUESTA_ENVIADA } from '@/lib/leads/propuesta-enviada'
 import { OFFSET_ARGENTINA_HORAS, type HorarioPermitido } from './indagacion'
 import { botApagadoAMano } from './propuesta'
+import { botApagadoPorVendedor } from '@/lib/claude/bot-estado'
+import { ultimaPropuestaNoLlego } from './sin-respuesta.engine'
 import { REASON_PROPUESTA_VISTA } from './propuesta-vista'
 import {
   REASON_PROPUESTA_RECORDATORIO,
@@ -72,6 +74,21 @@ async function propuestaVigenteDelLead(leadId: string) {
   return { id: propuesta.id, vigenteHasta: String(propuesta.vigenteHasta), enviadaAt: envio?.at ?? propuesta.updatedAt }
 }
 
+/** Muestra cargada (no cancelada) que todavía no salió de fábrica. */
+async function tieneMuestraPendiente(leadId: string): Promise<boolean> {
+  const muestra = await db.query.pedidos.findFirst({
+    where: and(
+      eq(pedidos.leadId, leadId),
+      eq(pedidos.tipo, 'muestra'),
+      ne(pedidos.estado, 'cancelado'),
+      isNull(pedidos.deletedAt),
+      isNull(pedidos.entregadoAt),
+    ),
+    columns: { id: true },
+  })
+  return !!muestra
+}
+
 async function enEtapaPropuesta(lead: Pick<Lead, 'stageId'>): Promise<boolean | null> {
   const etapa = await db.query.pipelineStages.findFirst({
     where: eq(pipelineStages.slug, SLUG_ETAPA_PROPUESTA_ENVIADA),
@@ -93,6 +110,9 @@ export async function programarCadenciaPropuesta(leadId: string, ultimoPaso: Pas
   if (!lead || !lead.isOpen || botApagadoAMano(lead)) return
   if (lead.followUpStatus === 'pending' && !REASONS_PROPUESTA.includes(lead.followUpReason ?? '')) return
   if ((await enEtapaPropuesta(lead)) === false) return
+  // Con una muestra en preparación no hay recordatorio ni aviso de vencimiento:
+  // al salir la muestra sigue su propio seguimiento.
+  if (await tieneMuestraPendiente(leadId)) return
 
   const propuesta = await propuestaVigenteDelLead(leadId)
   if (!propuesta || propuesta.vigenteHasta < hoyAR()) return
@@ -161,13 +181,21 @@ export async function procesarPasoCadencia(lead: Lead, config: Config): Promise<
         : limiteAvisoVencimiento(propuesta.vigenteHasta, horario))
     : new Date()
 
+  // El PDF no le llegó (tilde rojo): preguntarle por la propuesta o avisarle
+  // que vence no tiene sentido. El aviso de "no entregado" ya le llegó al vendedor.
+  if (await ultimaPropuestaNoLlego(conversation.id)) {
+    await marcar('cancelled', { motivo: 'la propuesta no le llegó al cliente (WhatsApp la rechazó)' })
+    return
+  }
+
   const accion = decidirPasoCadencia({
     ahora: new Date(),
     ultimoMensajeHumanoAt: ultimo?.at ? new Date(ultimo.at) : null,
     limite,
     enEtapaPropuesta: await enEtapaPropuesta(lead),
-    botApagadoAMano: botApagadoAMano(lead),
+    botApagadoAMano: botApagadoAMano(lead) || await botApagadoPorVendedor(lead.id),
     propuestaVigente: !!propuesta && propuesta.vigenteHasta >= hoyAR(),
+    muestraPendiente: await tieneMuestraPendiente(lead.id),
     horario,
   })
 

@@ -16,6 +16,7 @@ vi.mock('@/db', () => {
       query: {
         leads: { findFirst: vi.fn() },
         botConfig: { findFirst: vi.fn() },
+        activityLog: { findFirst: vi.fn().mockResolvedValue(null) },
         botMedia: { findMany: vi.fn().mockResolvedValue([]) },
         propuestas: { findFirst: vi.fn().mockResolvedValue(null) },
         tags: { findFirst: vi.fn().mockResolvedValue({ id: 'tag-1' }) },
