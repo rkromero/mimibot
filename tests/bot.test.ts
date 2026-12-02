@@ -42,7 +42,8 @@ vi.mock('@/lib/claude/client', () => ({
   anthropic: {
     messages: { create: vi.fn() },
   },
-  BOT_MODEL: 'claude-sonnet-4-5',
+  BOT_MODEL: 'claude-sonnet-5-5',
+  BOT_THINKING: { type: 'between_tools' },
 }))
 
 vi.mock('@/lib/whatsapp/client', () => ({

@@ -1,7 +1,7 @@
 import { eq, asc } from 'drizzle-orm'
 import { db } from '@/db'
 import { leads, conversations, messages, botConfig } from '@/db/schema'
-import { anthropic, BOT_MODEL } from './client'
+import { anthropic, BOT_MODEL, BOT_THINKING } from './client'
 import { withRetry } from './retry'
 import { sendTextMessage } from '@/lib/whatsapp/client'
 import { publishCrmEvent } from '@/lib/realtime/broker'
@@ -127,6 +127,7 @@ export async function processBotTurn(params: {
       () =>
         anthropic.messages.create({
           model: BOT_MODEL,
+          thinking: BOT_THINKING,
           max_tokens: 512,
           system: systemPrompt,
           messages: claudeMessages,
@@ -337,6 +338,7 @@ export async function generarMensajeRetomar(leadId: string, conversationId: stri
       () =>
         anthropic.messages.create({
           model: BOT_MODEL,
+          thinking: BOT_THINKING,
           max_tokens: 200,
           system: systemPrompt,
           messages: [...claudeMessages, { role: 'user', content: instruccion }],

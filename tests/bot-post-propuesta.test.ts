@@ -54,7 +54,7 @@ vi.mock('@/db', () => ({
     select: mockSelect,
   },
 }))
-vi.mock('@/lib/claude/client', () => ({ anthropic: { messages: { create: mockClaude } }, BOT_MODEL: 'test-model' }))
+vi.mock('@/lib/claude/client', () => ({ anthropic: { messages: { create: mockClaude } }, BOT_MODEL: 'test-model', BOT_THINKING: { type: 'between_tools' } }))
 vi.mock('@/lib/whatsapp/client', () => ({ sendTextMessage: mockSendText, sendMediaMessage: vi.fn(), uploadMediaToMeta: vi.fn() }))
 vi.mock('@/lib/r2/get-object', () => ({ getObjectBuffer: vi.fn() }))
 vi.mock('@/lib/push/web-push', () => ({ enviarPushAUsuarios: mockPush }))

@@ -4,7 +4,7 @@ import {
   leads, conversations, messages, activityLog, contacts, followUpTemplates, followUpConfig,
   whatsappTemplates, propuestas, users, pipelineStages,
 } from '@/db/schema'
-import { anthropic, BOT_MODEL } from '@/lib/claude/client'
+import { anthropic, BOT_MODEL, BOT_THINKING } from '@/lib/claude/client'
 import { withRetry } from '@/lib/claude/retry'
 import { sendTextMessage, sendTemplateMessage, buildBodyComponents } from '@/lib/whatsapp/client'
 import { publishCrmEvent } from '@/lib/realtime/broker'
@@ -363,6 +363,7 @@ Escribí UN mensaje corto (máximo 2 oraciones) para retomar la conversación de
     () =>
       anthropic.messages.create({
         model: BOT_MODEL,
+        thinking: BOT_THINKING,
         max_tokens: 200,
         messages: [{ role: 'user', content: prompt }],
       }),

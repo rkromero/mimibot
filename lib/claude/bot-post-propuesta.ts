@@ -18,7 +18,7 @@
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { db } from '@/db'
 import { activityLog, botConfig, leads, messages, propuestas } from '@/db/schema'
-import { anthropic, BOT_MODEL } from './client'
+import { anthropic, BOT_MODEL, BOT_THINKING } from './client'
 import { withRetry } from './retry'
 import { sendTextMessage } from '@/lib/whatsapp/client'
 import { publishCrmEvent } from '@/lib/realtime/broker'
@@ -263,7 +263,7 @@ export async function procesarTurnoPostPropuesta(params: {
   let crudo: string
   try {
     const response = await withRetry(
-      () => anthropic.messages.create({ model: BOT_MODEL, max_tokens: 600, system: systemPrompt, messages: claudeMessages }),
+      () => anthropic.messages.create({ model: BOT_MODEL, thinking: BOT_THINKING, max_tokens: 600, system: systemPrompt, messages: claudeMessages }),
       2,
       800,
     )
