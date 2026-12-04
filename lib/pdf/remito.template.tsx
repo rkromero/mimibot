@@ -14,6 +14,7 @@ export type PedidoData = {
   clienteBarrio?: string
   clienteLocalidad?: string
   clienteProvincia?: string
+  clienteCodigoPostal?: string
   clienteCuit?: string
   clienteTelefono?: string
   clienteEmail?: string
@@ -289,8 +290,13 @@ export function RemitoDocument({ data, numero, titulo }: Props) {
     data.empresa.condicionIva,
   ].filter(Boolean).join(' - ')
 
-  const address = [data.clienteDireccion, data.clienteBarrio, data.clienteLocalidad, data.clienteProvincia]
-    .filter(Boolean).join(', ') || 'No especificada'
+  const address = [
+    data.clienteDireccion,
+    data.clienteBarrio,
+    data.clienteLocalidad,
+    data.clienteProvincia,
+    data.clienteCodigoPostal ? `CP ${data.clienteCodigoPostal}` : null,
+  ].filter(Boolean).join(', ') || 'No especificada'
 
   return (
     <Document title={titulo}>

@@ -42,7 +42,7 @@ vi.mock('@/lib/errors', () => ({
   },
 }))
 
-import { convertirLeadACliente, completarClienteDesdeLead, obtenerOCrearClienteParaLead } from '@/lib/clientes/conversion'
+import { convertirLeadACliente, completarClienteDesdeLead, completarClienteVinculadoDesdeLead, obtenerOCrearClienteParaLead } from '@/lib/clientes/conversion'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -398,6 +398,32 @@ describe('dirección completa y CUIT/DNI del lead', () => {
     const set = setCliente.mock.calls[0]![0] as Record<string, unknown>
     expect(set).toMatchObject({ leadId: LEAD_ID, provincia: 'Buenos Aires', codigoPostal: '1900' })
     expect(set).not.toHaveProperty('cuit')
+  })
+
+  describe('completarClienteVinculadoDesdeLead (dirección cargada en el lead DESPUÉS de la muestra)', () => {
+    it('le pasa al cliente vinculado la calle y localidad que le faltaban (de ahí sale el remito)', async () => {
+      mockTxQueryClientesFindFirst
+        .mockResolvedValueOnce({ ...clienteVacio, leadId: LEAD_ID, provincia: 'Buenos Aires', codigoPostal: '1900' }) // por leadId
+        .mockResolvedValue(undefined) // nadie usa el CUIT
+      const setCliente = armarUpdates()
+
+      const r = await completarClienteVinculadoDesdeLead(LEAD_ID)
+
+      expect(r).toEqual({ id: 'cliente-existing' })
+      const set = setCliente.mock.calls[0]![0] as Record<string, unknown>
+      expect(set).toMatchObject({ direccion: 'Av. Siempre Viva 742', localidad: 'Springfield' })
+      expect(set).not.toHaveProperty('provincia')
+      expect(set).not.toHaveProperty('codigoPostal')
+    })
+
+    it('sin cliente vinculado no hace nada', async () => {
+      mockTxQueryClientesFindFirst.mockResolvedValue(undefined)
+
+      const r = await completarClienteVinculadoDesdeLead(LEAD_ID)
+
+      expect(r).toBeNull()
+      expect(mockTxUpdate).not.toHaveBeenCalled()
+    })
   })
 
   describe('completarClienteDesdeLead (cliente ya vinculado, p. ej. segunda muestra)', () => {

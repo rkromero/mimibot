@@ -14,6 +14,7 @@ import { armarMarcaTitulo } from './marca-titulo'
 import { tituloDocumento, nombreArchivoDocumento } from './nombre-archivo'
 import { buscarUltimoDocumento, documentoSigueVigente, hashContenidoPedido } from './documento-vigente'
 import { NotFoundError } from '@/lib/errors'
+import { completarClienteVinculadoDesdeLead } from '@/lib/clientes/conversion'
 
 export type EmitirDocumentoResult = {
   buffer: Buffer
@@ -45,6 +46,14 @@ export async function emitirDocumento(
   })
 
   if (!pedido) throw new NotFoundError('Pedido')
+
+  // Cliente nacido de un lead (muestras): la dirección/CP/CUIT que se cargaron
+  // en el lead después de crear el pedido también tienen que salir en el
+  // documento. Completa solo lo que le falta a la ficha, no pisa nada.
+  if (pedido.cliente.leadId) {
+    const completado = await completarClienteVinculadoDesdeLead(pedido.cliente.leadId)
+    if (completado && completado.id === pedido.cliente.id) pedido.cliente = completado
+  }
 
   // 2. Fetch empresa config (id = 1)
   const [config] = await db
@@ -126,6 +135,7 @@ export async function emitirDocumento(
     clienteBarrio: pedido.cliente.barrio ?? undefined,
     clienteLocalidad: pedido.cliente.localidad ?? undefined,
     clienteProvincia: pedido.cliente.provincia ?? undefined,
+    clienteCodigoPostal: pedido.cliente.codigoPostal ?? undefined,
     clienteCuit: pedido.cliente.cuit ?? undefined,
     clienteTelefono: pedido.cliente.telefono ?? undefined,
     clienteEmail: pedido.cliente.email ?? undefined,

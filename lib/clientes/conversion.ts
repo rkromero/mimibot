@@ -81,6 +81,30 @@ export async function completarClienteDesdeLead(
 }
 
 /**
+ * Completa el cliente vinculado a un lead con la dirección y el CUIT/DNI que
+ * el lead tenga y el cliente no (no pisa nada). Para lo que se carga en el
+ * lead DESPUÉS de crear la muestra: el remito sale de la ficha del cliente.
+ * Devuelve el cliente actualizado, o null si el lead no tiene cliente.
+ */
+export async function completarClienteVinculadoDesdeLead(
+  leadId: string,
+  drizzleDb: DrizzleDb = db,
+): Promise<Cliente | null> {
+  return drizzleDb.transaction(async (tx) => {
+    const lead = await tx.query.leads.findFirst({
+      where: eq(leads.id, leadId),
+      columns: { empresa: true, direccion: true, localidad: true, provincia: true, codigoPostal: true, cuit: true },
+    })
+    if (!lead) return null
+    const cliente = await tx.query.clientes.findFirst({
+      where: and(eq(clientes.leadId, leadId), isNull(clientes.deletedAt)),
+    })
+    if (!cliente) return null
+    return completarClienteDesdeLead(tx, cliente, lead)
+  })
+}
+
+/**
  * Busca o crea el cliente correspondiente a un lead, SIN cerrar el lead ni
  * tocar su conversación. Reutilizado por la conversión al ganar
  * (`convertirLeadACliente`) y por el envío de muestras desde un lead.

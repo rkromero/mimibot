@@ -10,7 +10,7 @@ import { requireAdmin } from '@/lib/authz'
 import { deleteLead } from '@/lib/delete/delete.service'
 import { validateUuidParam } from '@/lib/api/validate-params'
 import { publishCrmEvent } from '@/lib/realtime/broker'
-import { convertirLeadACliente } from '@/lib/clientes/conversion'
+import { convertirLeadACliente, completarClienteVinculadoDesdeLead } from '@/lib/clientes/conversion'
 import { moverClienteVinculado } from '@/lib/leads/mover-cliente-vinculado'
 
 export async function GET(
@@ -167,6 +167,13 @@ export async function PATCH(
     }
 
     const [updated] = await db.update(leads).set(updates).where(eq(leads.id, id)).returning()
+
+    // Dirección/CUIT cargados en el lead después de la muestra: que lleguen a
+    // la ficha del cliente vinculado (de ahí sale el remito)
+    const camposCliente = ['empresa', 'direccion', 'localidad', 'provincia', 'codigoPostal', 'cuit'] as const
+    if (camposCliente.some((c) => c in (updates as object))) {
+      await completarClienteVinculadoDesdeLead(id)
+    }
 
     if (parsed.data.assignedTo !== undefined && parsed.data.assignedTo !== current.assignedTo) {
       await moverClienteVinculado(db, { leadId: id, anterior: current.assignedTo ?? null, nuevo: parsed.data.assignedTo })
