@@ -4,6 +4,7 @@ import { activityLog, leads, users } from '@/db/schema'
 import { ROLES_ASIGNABLES } from '@/lib/assignment'
 import { publishCrmEvent } from '@/lib/realtime/broker'
 import { ValidationError } from '@/lib/errors'
+import { moverClienteVinculado } from '@/lib/leads/mover-cliente-vinculado'
 
 export type LeadAsignacionActual = { id: string; assignedTo: string | null; stageId?: string }
 
@@ -71,6 +72,9 @@ export async function asignarLeads(params: {
           metadata: { assignedTo, previousAssignee: l.assignedTo, masivo: true },
         })),
       )
+      for (const l of cambian) {
+        await moverClienteVinculado(tx, { leadId: l.id, anterior: l.assignedTo, nuevo: assignedTo })
+      }
     })
 
     for (const l of cambian) {

@@ -11,6 +11,7 @@ import { deleteLead } from '@/lib/delete/delete.service'
 import { validateUuidParam } from '@/lib/api/validate-params'
 import { publishCrmEvent } from '@/lib/realtime/broker'
 import { convertirLeadACliente } from '@/lib/clientes/conversion'
+import { moverClienteVinculado } from '@/lib/leads/mover-cliente-vinculado'
 
 export async function GET(
   _req: NextRequest,
@@ -166,6 +167,10 @@ export async function PATCH(
     }
 
     const [updated] = await db.update(leads).set(updates).where(eq(leads.id, id)).returning()
+
+    if (parsed.data.assignedTo !== undefined && parsed.data.assignedTo !== current.assignedTo) {
+      await moverClienteVinculado(db, { leadId: id, anterior: current.assignedTo ?? null, nuevo: parsed.data.assignedTo })
+    }
 
     await publishCrmEvent({
       type: 'lead_updated',
