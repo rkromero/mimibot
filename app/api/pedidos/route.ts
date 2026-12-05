@@ -258,10 +258,14 @@ export async function POST(req: NextRequest) {
         expresoNombre: entrega.expresoNombre,
         expresoDireccion: entrega.expresoDireccion,
         esReparto: ctx.role === 'vendedor',
+        envase: input.envase,
         descuento: input.descuento ?? 0,
         costoEnvio: input.costoEnvio ?? 0,
       },
     )
+
+    // El cliente recuerda el envase: el próximo pedido lo trae preseleccionado
+    await db.update(clientes).set({ envase: input.envase, updatedAt: new Date() }).where(eq(clientes.id, input.clienteId))
 
     // Fire-and-forget: WhatsApp confirmation (best-effort, never blocks creation)
     void notificarPedidoCreado(input.clienteId, pedido.id, pedido.total)

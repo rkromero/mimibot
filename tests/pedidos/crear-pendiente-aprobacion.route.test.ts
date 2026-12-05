@@ -9,7 +9,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
-const { mockAuthFn, mockGetSessionContext, mockClientesFindFirst, mockCrear } = vi.hoisted(() => ({
+const { mockAuthFn, mockGetSessionContext, mockClientesFindFirst, mockCrear, mockUpdateSet } = vi.hoisted(() => ({
+  mockUpdateSet: vi.fn(),
   mockAuthFn: vi.fn(),
   mockGetSessionContext: vi.fn(),
   mockClientesFindFirst: vi.fn(),
@@ -24,7 +25,7 @@ vi.mock('@/db', () => ({
       clientes: { findFirst: mockClientesFindFirst },
       pedidos: { findFirst: vi.fn() },
     },
-    update: vi.fn(),
+    update: vi.fn(() => ({ set: (v: unknown) => { mockUpdateSet(v); return { where: vi.fn().mockResolvedValue(undefined) } } })),
     select: vi.fn(),
     insert: vi.fn(),
   },
@@ -53,10 +54,10 @@ function session(role: string) {
 function ctx(role: string) {
   return { userId: 'user-1', role, territoriosGestionados: [], agentesVisibles: [], territoriosActivos: [] }
 }
-function req() {
+function req(extra: Record<string, unknown> = { envase: 'negro' }) {
   return new NextRequest('http://localhost/api/pedidos', {
     method: 'POST',
-    body: JSON.stringify({ clienteId: CLIENTE_ID, items: [{ productoId: PRODUCTO_ID, cantidad: 2 }] }),
+    body: JSON.stringify({ clienteId: CLIENTE_ID, items: [{ productoId: PRODUCTO_ID, cantidad: 2 }], ...extra }),
     headers: { 'Content-Type': 'application/json' },
   })
 }
@@ -89,5 +90,27 @@ describe('POST /api/pedidos — estado inicial', () => {
 
     expect(res.status).toBe(201)
     expect(mockCrear.mock.calls[0]![6]).toMatchObject({ crearComoPendienteAprobacion: true })
+  })
+
+  it('el envase es obligatorio', async () => {
+    mockAuthFn.mockResolvedValue(session('agent'))
+    mockGetSessionContext.mockResolvedValue(ctx('agent'))
+
+    const res = await POST(req({}))
+
+    expect(res.status).toBe(400)
+    expect((await res.json() as { error: string }).error).toContain('envase')
+    expect(mockCrear).not.toHaveBeenCalled()
+  })
+
+  it('guarda el envase en el pedido y lo recuerda en el cliente', async () => {
+    mockAuthFn.mockResolvedValue(session('agent'))
+    mockGetSessionContext.mockResolvedValue(ctx('agent'))
+
+    const res = await POST(req({ envase: 'cristal' }))
+
+    expect(res.status).toBe(201)
+    expect(mockCrear.mock.calls[0]![6]).toMatchObject({ envase: 'cristal' })
+    expect(mockUpdateSet).toHaveBeenCalledWith(expect.objectContaining({ envase: 'cristal' }))
   })
 })

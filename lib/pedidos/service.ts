@@ -47,6 +47,8 @@ export async function crearPedidoConItems(
     expresoDireccion?: string | null
     /** true para pedidos de camioneta (rol vendedor) */
     esReparto?: boolean
+    /** Envase con el que se arma ('cristal' | 'negro') */
+    envase?: string | null
     /** 'muestra' para la muestra CDA cargada desde el lead (default 'venta') */
     tipo?: 'venta' | 'muestra'
     /** Lead que originó la muestra (solo tipo = 'muestra') */
@@ -120,6 +122,7 @@ export async function crearPedidoConItems(
         metodoEntrega: extra?.metodoEntrega ?? null,
         expresoNombre: extra?.expresoNombre ?? null,
         expresoDireccion: extra?.expresoDireccion ?? null,
+        envase: extra?.envase ?? null,
         esReparto: extra?.esReparto ?? false,
         tipo: extra?.tipo ?? 'venta',
         leadId: extra?.leadId ?? null,

@@ -19,6 +19,7 @@ import { padNumeroDocumento } from '@/lib/pdf/nombre-archivo'
 import ProductSheet from './ProductSheet'
 import { esRolVentas } from '@/lib/authz/roles'
 import MuestraBadge from '@/components/crm/pedidos/MuestraBadge'
+import { ENVASE_LABEL, type Envase } from '@/lib/validations/pedidos'
 
 type Props = { id: string }
 
@@ -68,6 +69,8 @@ type Pedido = {
   entregaLng: number | null
   entregaPrecisionM: number | null
   metodoEntrega: 'expreso' | 'retiro_fabrica' | null
+  /** 'cristal' | 'negro'; null en pedidos cargados antes de pedir el envase */
+  envase?: string | null
   esReparto: boolean
   tipo?: 'venta' | 'muestra'
   /** Número de la proforma / remito vigente (null: la próxima emisión saca número nuevo) */
@@ -857,6 +860,14 @@ export default function PedidoDetail({ id }: Props) {
               />
             ) : (
               <span>{formatFechaInstanteAR(pedido.fecha)}</span>
+            )}
+          </div>
+          <div className="flex gap-2 text-sm">
+            <span className="text-muted-foreground w-24 shrink-0">Envase:</span>
+            {pedido.envase ? (
+              <span className="font-semibold text-foreground">{ENVASE_LABEL[pedido.envase as Envase] ?? pedido.envase}</span>
+            ) : (
+              <span className="text-muted-foreground">Sin indicar</span>
             )}
           </div>
           <div className="flex gap-2 text-sm">

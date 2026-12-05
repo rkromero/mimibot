@@ -515,6 +515,8 @@ export const clientes = pgTable('clientes', {
   barrio: text('barrio'),
   expresoNombre: text('expreso_nombre'),
   expresoDireccion: text('expreso_direccion'),
+  /** Envase del último pedido ('cristal' | 'negro'): se propone en el próximo */
+  envase: text('envase'),
   lat: doublePrecision('lat'),
   lng: doublePrecision('lng'),
   geocodedAt: timestamp('geocoded_at', { mode: 'date' }),
@@ -616,6 +618,8 @@ export const pedidos = pgTable('pedidos', {
   metodoEntrega: metodoEntregaEnum('metodo_entrega'),
   expresoNombre: text('expreso_nombre'),
   expresoDireccion: text('expreso_direccion'),
+  /** Envase con el que se arma el pedido ('cristal' | 'negro'); null en pedidos viejos */
+  envase: text('envase'),
   entregadoAt: timestamp('entregado_at', { mode: 'date', withTimezone: true }),
   entregadoPor: uuid('entregado_por').references(() => users.id),
   firmaUrl: text('firma_url'),

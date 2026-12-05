@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { nombrePrincipal, nombreSecundario } from '@/lib/clientes/nombre'
 import { Truck, Package, RefreshCw, FileText, Download, Tag, CheckCircle2, Send, X } from 'lucide-react'
 import MuestraBadge from '@/components/crm/pedidos/MuestraBadge'
+import { ENVASE_LABEL, type Envase } from '@/lib/validations/pedidos'
 
 type PedidoItemFabrica = {
   id: string
@@ -29,6 +30,8 @@ type PedidoFabrica = {
   metodoEntrega: 'retiro_fabrica' | 'expreso' | null
   expresoNombre: string | null
   expresoDireccion: string | null
+  /** 'cristal' | 'negro'; null en pedidos viejos */
+  envase?: string | null
   observaciones: string | null
   cliente: {
     id: string
@@ -44,6 +47,10 @@ type PedidoFabrica = {
 
 function formatMoney(v: string | number) {
   return `$${parseFloat(String(v)).toLocaleString('es-AR', { minimumFractionDigits: 2 })}`
+}
+
+function envaseLabel(envase: string): string {
+  return ENVASE_LABEL[envase as Envase] ?? envase
 }
 
 function entregaLabel(pedido: PedidoFabrica): string {
@@ -447,6 +454,7 @@ export default function FabricaConfirmadosView() {
                       {formatFechaInstanteAR(pedido.fecha)}
                     </td>
                     <td className="px-3 py-3 text-muted-foreground max-w-[220px] truncate" title={pedido.items.map(i => `${i.producto.nombre} (${i.producto.marca?.nombre ?? 'Sin marca'}) ×${i.cantidad}`).join(', ')}>
+                      {pedido.envase && <span className="block text-xs font-semibold text-foreground">Envase {envaseLabel(pedido.envase)}</span>}
                       {productosResumen(pedido.items)}
                     </td>
                     <td className="px-3 py-3">
@@ -536,6 +544,14 @@ export default function FabricaConfirmadosView() {
                     <Truck size={14} className="mt-0.5 shrink-0" />
                     <EntregaInfo pedido={pedido} />
                   </div>
+
+                  {/* Envase con el que se arma */}
+                  {pedido.envase && (
+                    <div className="flex items-center gap-2 px-4 py-2 border-b border-border text-sm">
+                      <Package size={14} className="shrink-0 text-muted-foreground" />
+                      <span><span className="font-medium">Envase:</span> <span className="font-semibold">{envaseLabel(pedido.envase)}</span></span>
+                    </div>
+                  )}
 
                   {/* Items */}
                   <div className="px-4 py-3 border-b border-border">

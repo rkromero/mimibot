@@ -1,5 +1,9 @@
 import { z } from 'zod'
 
+export const ENVASES = ['cristal', 'negro'] as const
+export type Envase = (typeof ENVASES)[number]
+export const ENVASE_LABEL: Record<Envase, string> = { cristal: 'Cristal', negro: 'Negro' }
+
 const pedidoItemSchema = z.object({
   productoId: z.string().uuid('ID de producto inválido'),
   cantidad: z
@@ -26,6 +30,8 @@ export const createPedidoSchema = z.object({
   metodoEntrega: z.enum(['retiro_fabrica', 'expreso']).optional().nullable(),
   expresoNombre: z.string().max(200).optional().nullable(),
   expresoDireccion: z.string().max(500).optional().nullable(),
+  // Envase con el que se arma el pedido: obligatorio al cargarlo
+  envase: z.enum(ENVASES, { errorMap: () => ({ message: 'Elegí el envase: cristal o negro' }) }),
 })
 
 export const updatePedidoSchema = z.object({
