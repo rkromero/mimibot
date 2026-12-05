@@ -17,6 +17,10 @@
  * 3. Envíos masivos de plantillas: cada minuto arranca los envíos programados
  *    vencidos y retoma los que quedaron a medias por un reinicio.
  *
+ * 4. Plantillas de WhatsApp: cada 30 minutos sincroniza estado y categoría con
+ *    Meta, así las que Meta aprueba (p. ej. los reemplazos de utilidad de
+ *    lib/whatsapp/reemplazos.ts) se empiezan a usar sin tocar Sincronizar.
+ *
  * Los handles quedan en globalThis para no duplicarlos con el hot reload de dev.
  */
 import { retomarTurnosBotPendientes } from '@/lib/claude/bot-debounce'
@@ -24,10 +28,12 @@ import { processFollowUps } from '@/lib/followup/engine'
 import { procesarRecordatoriosSena } from '@/lib/followup/sena.engine'
 import { procesarClientesSinRespuesta } from '@/lib/followup/sin-respuesta.engine'
 import { procesarEnviosMasivosPendientes } from '@/lib/envios-masivos/procesar'
+import { sincronizarPlantillas } from '@/lib/whatsapp/templates-sync'
 
 const INTERVALO_FOLLOWUP_MS = 5 * 60 * 1000
 const INTERVALO_BOT_MS = 30 * 1000
 const INTERVALO_ENVIOS_MS = 60 * 1000
+const INTERVALO_PLANTILLAS_MS = 30 * 60 * 1000
 
 declare global {
   // eslint-disable-next-line no-var
@@ -36,6 +42,8 @@ declare global {
   var __botPendientesScheduler: NodeJS.Timeout | undefined
   // eslint-disable-next-line no-var
   var __enviosMasivosScheduler: NodeJS.Timeout | undefined
+  // eslint-disable-next-line no-var
+  var __plantillasScheduler: NodeJS.Timeout | undefined
 }
 
 export function registrarSchedulers(): void {
@@ -63,6 +71,19 @@ export function registrarSchedulers(): void {
     }
     setTimeout(() => void tickEnvios(), 45_000)
     globalThis.__enviosMasivosScheduler = setInterval(() => void tickEnvios(), INTERVALO_ENVIOS_MS)
+  }
+
+  if (!globalThis.__plantillasScheduler) {
+    const tickPlantillas = async () => {
+      try {
+        const r = await sincronizarPlantillas(null)
+        if (r.imported > 0 || r.deleted > 0) console.log(`[plantillas] sincronizadas: ${r.synced}, importadas: ${r.imported}, borradas: ${r.deleted}`)
+      } catch (err) {
+        console.error('[plantillas] sincronización con Meta:', err)
+      }
+    }
+    setTimeout(() => void tickPlantillas(), 90_000)
+    globalThis.__plantillasScheduler = setInterval(() => void tickPlantillas(), INTERVALO_PLANTILLAS_MS)
   }
 
   if (process.env['FOLLOWUP_SCHEDULER'] === 'off') return

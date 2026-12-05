@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { withAdminAuth } from '@/lib/authz'
 import { toApiError } from '@/lib/errors'
 import { createMetaTemplate } from '@/lib/whatsapp/templates'
+import { ocultarReemplazadas } from '@/lib/whatsapp/reemplazos'
 import { desc, eq } from 'drizzle-orm'
 
 const createTemplateSchema = z.object({
@@ -33,7 +34,8 @@ export async function GET() {
       .from(whatsappTemplates)
       .orderBy(desc(whatsappTemplates.createdAt))
 
-    return NextResponse.json({ data: templates })
+    // Las de marketing con reemplazo de utilidad aprobado no se muestran (lib/whatsapp/reemplazos.ts)
+    return NextResponse.json({ data: await ocultarReemplazadas(templates) })
   } catch (err) {
     const { message, status } = toApiError(err)
     return NextResponse.json({ error: message }, { status })

@@ -14,6 +14,7 @@ import {
 } from '@/db/schema'
 import { publishCrmEvent } from '@/lib/realtime/broker'
 import { buildBodyComponents, sendTemplateMessage } from '@/lib/whatsapp/client'
+import { plantillaVigente } from '@/lib/whatsapp/reemplazos'
 import { primerNombre } from '@/lib/whatsapp/variables'
 import { SLUG_ETAPA_PROPUESTA_ENVIADA } from '@/lib/leads/propuesta-enviada'
 import { OFFSET_ARGENTINA_HORAS, type HorarioPermitido } from './indagacion'
@@ -219,7 +220,10 @@ export async function procesarPasoCadencia(lead: Lead, config: Config): Promise<
     return
   }
 
-  const templateName = paso === REASON_PROPUESTA_RECORDATORIO ? TEMPLATE_PROPUESTA_RECORDATORIO : TEMPLATE_PROPUESTA_VENCE
+  const templateName = await plantillaVigente(
+    paso === REASON_PROPUESTA_RECORDATORIO ? TEMPLATE_PROPUESTA_RECORDATORIO : TEMPLATE_PROPUESTA_VENCE,
+    'es',
+  )
   const tmpl = await db.query.whatsappTemplates.findFirst({
     where: and(
       eq(whatsappTemplates.name, templateName),

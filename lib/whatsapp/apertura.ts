@@ -12,6 +12,7 @@ import { eq } from 'drizzle-orm'
 import type { Session } from 'next-auth'
 import { AuthzError, NotFoundError, ValidationError } from '@/lib/errors'
 import { problemaTelefonoArgentino } from '@/lib/whatsapp/phone'
+import { ocultarReemplazadas } from '@/lib/whatsapp/reemplazos'
 import {
   applyTemplateValues,
   resolveTemplateVariables,
@@ -94,7 +95,7 @@ export async function listarPlantillasApertura(ctx: TemplateVarCtx): Promise<Pla
   ])
 
   const lista: PlantillaApertura[] = []
-  for (const t of aprobadas) {
+  for (const t of await ocultarReemplazadas(aprobadas)) {
     const vars = variablesParaChat(t.bodyText, t.variables)
     if (!plantillaUsableEnChat(vars)) continue
     const valores = resolveTemplateVariables(vars, ctx)

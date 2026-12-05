@@ -7,6 +7,7 @@ import {
 import { anthropic, BOT_MODEL, BOT_THINKING } from '@/lib/claude/client'
 import { withRetry } from '@/lib/claude/retry'
 import { sendTextMessage, sendTemplateMessage, buildBodyComponents } from '@/lib/whatsapp/client'
+import { plantillaVigente } from '@/lib/whatsapp/reemplazos'
 import { publishCrmEvent } from '@/lib/realtime/broker'
 import type { TemplateParameter } from '@/types/db'
 import { primerNombre, resolveTemplateVariables, applyTemplateValues } from '@/lib/whatsapp/variables'
@@ -740,8 +741,11 @@ async function procesarSeguimientoMuestra(
     return
   }
 
-  const templateName = config?.muestraSeguimientoTemplateName?.trim() || MUESTRA_SEGUIMIENTO_TEMPLATE_DEFAULT
   const templateLang = config?.muestraSeguimientoTemplateLang?.trim() || 'es'
+  const templateName = await plantillaVigente(
+    config?.muestraSeguimientoTemplateName?.trim() || MUESTRA_SEGUIMIENTO_TEMPLATE_DEFAULT,
+    templateLang,
+  )
   const tmpl = templateName
     ? await db.query.whatsappTemplates.findFirst({
         where: and(
@@ -923,7 +927,7 @@ async function procesarSeguimientoPropuesta(
         ),
         columns: { bodyText: true, variables: true },
       })
-    let templateName = config?.propuestaTemplateName?.trim() || PROPUESTA_TEMPLATE_DEFAULT
+    let templateName = await plantillaVigente(config?.propuestaTemplateName?.trim() || PROPUESTA_TEMPLATE_DEFAULT, templateLang)
     let tmpl = templateName ? await buscarPlantilla(templateName) : null
 
     // La plantilla aprobada dice "la cotización que te mandé ayer": solo se usa
@@ -1259,10 +1263,12 @@ export type PreparacionUltimoSeguimiento =
     }
   | { ok: false; motivo: string; templateName: string; cierraEl: Date }
 
-function plantillaUltimoSeguimiento(config: FollowUpCfg): { templateName: string; templateLang: string } {
+/** Plantilla configurada, o su reemplazo de utilidad si Meta ya lo aprobó (lib/whatsapp/reemplazos.ts). */
+async function plantillaUltimoSeguimiento(config: FollowUpCfg): Promise<{ templateName: string; templateLang: string }> {
+  const templateLang = config?.ultimoSeguimientoTemplateLang?.trim() || 'es'
   return {
-    templateName: config?.ultimoSeguimientoTemplateName?.trim() || ULTIMO_SEGUIMIENTO_TEMPLATE_DEFAULT,
-    templateLang: config?.ultimoSeguimientoTemplateLang?.trim() || 'es',
+    templateName: await plantillaVigente(config?.ultimoSeguimientoTemplateName?.trim() || ULTIMO_SEGUIMIENTO_TEMPLATE_DEFAULT, templateLang),
+    templateLang,
   }
 }
 
@@ -1274,8 +1280,10 @@ function plantillaUltimoSeguimiento(config: FollowUpCfg): { templateName: string
  */
 export async function esPlantillaUltimoSeguimiento(templateName: string, templateLang: string): Promise<boolean> {
   const config = await db.query.followUpConfig.findFirst()
-  const ult = plantillaUltimoSeguimiento(config)
-  return templateName === ult.templateName && templateLang === ult.templateLang
+  const ult = await plantillaUltimoSeguimiento(config)
+  // También la original de marketing, por si queda algún envío masivo armado con ella
+  const original = config?.ultimoSeguimientoTemplateName?.trim() || ULTIMO_SEGUIMIENTO_TEMPLATE_DEFAULT
+  return (templateName === ult.templateName || templateName === original) && templateLang === ult.templateLang
 }
 
 /**
@@ -1285,7 +1293,7 @@ export async function esPlantillaUltimoSeguimiento(templateName: string, templat
  */
 export async function plantillaUltimoSeguimientoConfigurada(): Promise<{ templateName: string; templateLang: string; horas: number }> {
   const config = await db.query.followUpConfig.findFirst()
-  return { ...plantillaUltimoSeguimiento(config), horas: config?.ultimoSeguimientoHoras ?? ULTIMO_SEGUIMIENTO_HORAS_DEFAULT }
+  return { ...(await plantillaUltimoSeguimiento(config)), horas: config?.ultimoSeguimientoHoras ?? ULTIMO_SEGUIMIENTO_HORAS_DEFAULT }
 }
 
 function cierreUltimoSeguimiento(desde: Date, config: FollowUpCfg): Date {
@@ -1306,7 +1314,7 @@ export async function prepararUltimoSeguimiento(
   vendedorNombre: string | null,
 ): Promise<PreparacionUltimoSeguimiento> {
   const config = await db.query.followUpConfig.findFirst()
-  const { templateName, templateLang } = plantillaUltimoSeguimiento(config)
+  const { templateName, templateLang } = await plantillaUltimoSeguimiento(config)
   const cierraEl = cierreUltimoSeguimiento(new Date(), config)
   const noDisponible = (motivo: string): PreparacionUltimoSeguimiento => ({ ok: false, motivo, templateName, cierraEl })
 
