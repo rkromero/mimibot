@@ -83,6 +83,27 @@ export function textoAvisoSinRespuesta(nivel: NivelSinRespuesta, horas: number, 
   return nivel === 'urgente' ? `URGENTE: ${base}${bot}` : `${base}${bot}`
 }
 
+/**
+ * Qué tiene que hacer el agente según el error de Meta. Para los límites de
+ * Meta (marketing) reenviar la misma plantilla vuelve a fallar, así que no se
+ * sugiere reenviar.
+ */
+export function queHacerMensajeNoEntregado(waError: string | null): string {
+  const e = waError ?? ''
+  if (/ecosystem engagement|131049/i.test(e)) {
+    return 'Es un límite de Meta: a quien recibió varias plantillas de marketing sin responder le corta las siguientes por un tiempo. ' +
+      'No la reenvíes hoy, va a volver a fallar. Probá en uno o dos días con una plantilla de utilidad (por ejemplo "seguimiento_comun") o esperá a que el cliente escriba.'
+  }
+  if (/part of an experiment|130472/i.test(e)) {
+    return 'Meta tiene a este número en un experimento y no le entrega plantillas de marketing. ' +
+      'Usá una plantilla de utilidad (por ejemplo "seguimiento_comun") o esperá a que el cliente escriba.'
+  }
+  if (/undeliverable|131026/i.test(e)) {
+    return 'Suele ser un número mal cargado o sin WhatsApp: revisá el teléfono del lead antes de reintentar.'
+  }
+  return 'Los seguimientos automáticos lo dan por recibido: reenvialo o escribile a mano.'
+}
+
 /** Nombre corto de lo que no llegó, para la nota. */
 export function descripcionMensajeNoEntregado(contentType: string, body: string | null): string {
   const b = body?.trim() ?? ''

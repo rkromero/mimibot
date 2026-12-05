@@ -18,6 +18,7 @@ import {
   DIAS_MAX_SIN_RESPUESTA,
   HORAS_AVISO_SIN_RESPUESTA,
   descripcionMensajeNoEntregado,
+  queHacerMensajeNoEntregado,
   mensajeClienteSinRespuesta,
   nivelSinRespuesta,
   textoAvisoSinRespuesta,
@@ -144,7 +145,7 @@ export async function avisarMensajeNoEntregado(params: {
   const que = descripcionMensajeNoEntregado(params.contentType, params.body)
   const texto =
     `No le llegó ${que} al cliente${params.waError ? ` (WhatsApp: ${params.waError})` : ''}. ` +
-    'Los seguimientos automáticos lo dan por recibido: reenvialo o escribile a mano.'
+    queHacerMensajeNoEntregado(params.waError)
   await dejarNotaInternaBot({ leadId: params.leadId, conversationId: params.conversationId, assignedTo: params.assignedTo, texto })
   await db.insert(activityLog).values({
     leadId: params.leadId,

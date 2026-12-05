@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  queHacerMensajeNoEntregado,
   esRespuestaNuestra,
   mensajeClienteSinRespuesta,
   nivelSinRespuesta,
@@ -81,5 +82,22 @@ describe('plantilla que dice "ayer"', () => {
     // 10:00 AR → 22:00 AR del mismo día: no es "ayer"
     expect(diasCalendarioAR(t('2026-11-02T13:00:00Z'), t('2026-11-03T01:00:00Z'))).toBe(0)
     expect(diasCalendarioAR(t('2026-11-01T13:00:00Z'), t('2026-11-04T13:00:00Z'))).toBe(3)
+  })
+})
+
+describe('queHacerMensajeNoEntregado', () => {
+  it('límite de marketing de Meta: no sugiere reenviar', () => {
+    const t = queHacerMensajeNoEntregado('This message was not delivered to maintain healthy ecosystem engagement.')
+    expect(t).toContain('límite de Meta')
+    expect(t).toContain('No la reenvíes hoy')
+  })
+  it('número en experimento de Meta', () => {
+    expect(queHacerMensajeNoEntregado("User's number is part of an experiment")).toContain('experimento')
+  })
+  it('undeliverable: revisar el teléfono', () => {
+    expect(queHacerMensajeNoEntregado('Message undeliverable')).toContain('revisá el teléfono')
+  })
+  it('otros errores: el texto de siempre', () => {
+    expect(queHacerMensajeNoEntregado(null)).toContain('reenvialo o escribile a mano')
   })
 })
