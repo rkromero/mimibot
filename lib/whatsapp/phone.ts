@@ -24,7 +24,10 @@ function nacionalArgentino(digits: string): string {
   if (d.startsWith('00')) d = d.slice(2)          // prefijo internacional 0054...
   if (d.startsWith('54')) d = d.slice(2)          // código de país
   d = d.replace(/^0/, '')                         // 0 de larga distancia (011, 0351)
-  if (d.startsWith('9') && d.length > 10) d = d.slice(1) // 9 de celular ya presente
+  // 9 de celular ya presente. Ningún código de área argentino empieza con 9,
+  // así que un 9 adelante siempre es el de celular, aunque al número le falten
+  // dígitos: sin esto +549296641241 (incompleto) quedaba +5499296641241.
+  d = d.replace(/^9+/, '')
   // "15" entre el área y el abonado: 11 15 4162-8140 → 11 4162-8140.
   // El área tiene 2, 3 o 4 dígitos; con el 15 el total da 12.
   if (d.length === 12) {
@@ -57,6 +60,26 @@ export function toWhatsappE164(raw: string | null | undefined): string | null {
   const nacional = nacionalArgentino(digits)
   if (!nacional) return null
   return `+549${nacional}`
+}
+
+/**
+ * Si el destino es un celular argentino mal cargado (el número nacional no
+ * tiene 10 dígitos: área + abonado), devuelve el motivo para mostrarle al
+ * agente. Meta acepta el envío igual y después lo rechaza como "Message
+ * undeliverable", así que conviene frenarlo antes. Otros países: null.
+ */
+export function problemaTelefonoArgentino(raw: string | null | undefined): string | null {
+  const e164 = toWhatsappE164(raw)
+  if (!e164 || !e164.startsWith('+549')) return null
+  const nacional = e164.slice(4)
+  if (nacional.length === 10) return null
+  const falta = nacional.length < 10
+  return (
+    `El teléfono del cliente (${e164}) está mal cargado: tiene ${nacional.length} dígitos ` +
+    `${falta ? 'y le falta' : 'y le sobra'}${Math.abs(10 - nacional.length) === 1 ? ' uno' : 'n algunos'} ` +
+    '(un celular de Argentina lleva 10: código de área + número, sin 0 ni 15). ' +
+    'WhatsApp no lo puede entregar: pedile el número correcto y corregilo en el lead.'
+  )
 }
 
 /** Igual que toWhatsappE164 pero sin el "+" (lo que pide la API de Meta en `to`). */

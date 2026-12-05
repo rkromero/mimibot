@@ -1,4 +1,19 @@
 import { db } from '@/db'
+import { ValidationError } from '@/lib/errors'
+import { problemaTelefonoArgentino, toWhatsappDigits } from './phone'
+
+/**
+ * Número tal cual lo espera Meta en `to`. Hay conversaciones guardadas con el
+ * 15 adentro, un 9 de más o espacios: se normalizan acá. Si es un celular
+ * argentino incompleto se frena antes de Meta, que lo acepta igual y después
+ * lo rechaza como "Message undeliverable".
+ */
+function destinoWhatsapp(to: string): string {
+  const conMas = to.trim().startsWith('+') ? to.trim() : `+${to.trim()}`
+  const problema = problemaTelefonoArgentino(conMas)
+  if (problema) throw new ValidationError(problema)
+  return toWhatsappDigits(conMas) || to
+}
 
 const WA_API_VERSION = 'v21.0'
 const WA_API_BASE = `https://graph.facebook.com/${WA_API_VERSION}`
@@ -43,6 +58,7 @@ async function waFetch(path: string, options: RequestInit): Promise<unknown> {
 }
 
 export async function sendTextMessage(to: string, body: string): Promise<string> {
+  to = destinoWhatsapp(to)
   const { phoneNumberId } = await getConfig()
   const data = await waFetch(`/${phoneNumberId}/messages`, {
     method: 'POST',
@@ -105,6 +121,7 @@ export async function sendTemplateMessage(
   language: string,
   components?: TemplateComponent[],
 ): Promise<string> {
+  to = destinoWhatsapp(to)
   const { phoneNumberId } = await getConfig()
   const data = await waFetch(`/${phoneNumberId}/messages`, {
     method: 'POST',
@@ -130,6 +147,7 @@ export async function sendMediaMessage(
   mediaType: 'image' | 'audio' | 'video' | 'document',
   caption?: string,
 ): Promise<string> {
+  to = destinoWhatsapp(to)
   const { phoneNumberId } = await getConfig()
 
   const mediaPayload: Record<string, unknown> = { id: mediaId }
@@ -158,6 +176,7 @@ export async function sendInteractiveButtons(
   body: string,
   buttons: InteractiveButton[],
 ): Promise<string> {
+  to = destinoWhatsapp(to)
   const { phoneNumberId } = await getConfig()
   const data = await waFetch(`/${phoneNumberId}/messages`, {
     method: 'POST',
@@ -189,6 +208,7 @@ export async function sendInteractiveList(
   body: string,
   sections: InteractiveSection[],
 ): Promise<string> {
+  to = destinoWhatsapp(to)
   const { phoneNumberId } = await getConfig()
   const data = await waFetch(`/${phoneNumberId}/messages`, {
     method: 'POST',

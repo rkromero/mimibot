@@ -11,6 +11,7 @@ import { conversations, whatsappConfig, whatsappTemplates } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import type { Session } from 'next-auth'
 import { AuthzError, NotFoundError, ValidationError } from '@/lib/errors'
+import { problemaTelefonoArgentino } from '@/lib/whatsapp/phone'
 import {
   applyTemplateValues,
   resolveTemplateVariables,
@@ -50,6 +51,8 @@ export async function resolverConversacionParaEnvio(
 
   if (!conv) throw new NotFoundError('Conversación')
   if (!conv.waContactPhone) throw new ValidationError('La conversación no tiene teléfono de contacto')
+  const problemaTelefono = problemaTelefonoArgentino(conv.waContactPhone)
+  if (problemaTelefono) throw new ValidationError(problemaTelefono)
 
   if (user.role !== 'admin' && user.role !== 'gerente') {
     const effectiveAssignment = conv.clienteId
