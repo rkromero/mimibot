@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Clock, MapPin, AlertCircle, Truck, CalendarClock, FlaskConical } from 'lucide-react'
+import { Clock, MapPin, AlertCircle, Truck, CalendarClock, FlaskConical, RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 type ParaHoy = {
@@ -13,6 +13,8 @@ type ParaHoy = {
   recordatoriosHoy: number
   /** Muestras entregadas a las que falta avisarle al cliente */
   muestrasSinAvisar: number
+  /** Clientes a los que les toca reponer según su ritmo de compra */
+  paraReponer: number
 }
 
 type Props = {
@@ -42,6 +44,13 @@ const CARDS: CardDef[] = [
     icon: FlaskConical,
     href: '/pipeline?muestra=sin_avisar',
     activeColor: 'text-purple-600',
+  },
+  {
+    key: 'paraReponer',
+    label: 'Le toca reponer',
+    icon: RefreshCw,
+    href: '/crm/clientes',
+    activeColor: 'text-emerald-600',
   },
   {
     key: 'leadsInactivos',

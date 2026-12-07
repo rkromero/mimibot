@@ -224,6 +224,13 @@ export function armarSeccionDatosFijos(): string {
       'por única vez de aprox. USD 1.400 (en dólares), rinde unos 100.000 alfajores. Si el cliente duda o no quiere invertir ' +
       '("lo veo", "es mucho"), ofrecé enseguida arrancar con film genérico sin inversión y pasar a bobina cuando crezca. ' +
       'No insistas con la bobina.',
+    '- Plazos: la bobina impresa tarda de 30 a 40 días en fabricarse y el RNPA unos 30 días. Si quiere tener el producto ' +
+      'para una fecha, usá estos plazos para mostrarle cuándo le conviene arrancar.',
+    '- Margen de reventa: si pregunta a cuánto lo puede vender o qué margen le queda, lo habitual en fasón es que él le ' +
+      'cargue un 20% a nuestro precio al venderle al comercio, y que el comercio le cargue entre un 30% y un 50% al ' +
+      'público. Si ya tiene un precio nuestro, mostrale la cuenta con números. No prometas ganancias.',
+    '- Si dice que lo retoma más adelante con una fecha ("en febrero", "después de las fiestas", "la próxima temporada"): ' +
+      'respondé corto que perfecto, que le escribimos a mediados de esa fecha, y no hagas más preguntas ni insistas.',
     '- Etiquetas: nosotros NO etiquetamos. Con film genérico, la etiqueta con su marca la hace y la pega el cliente.',
     '- RNPA: NO está incluido en el precio. Cuesta $250.000 por producto (alfajor negro y blanco son 2 productos), lo ' +
       'gestionamos nosotros a nombre de su marca y tarda unos 30 días. Nunca digas que está incluido o que no tiene costo.',

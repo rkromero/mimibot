@@ -7,6 +7,7 @@ import {
 import { eq, and, isNull, isNotNull, sql, desc, gte, lt, lte, inArray } from 'drizzle-orm'
 import { esRolVentas } from '@/lib/authz/roles'
 import { todayStrAR } from '@/lib/dates'
+import { TITULO_RECOMPRA } from '@/lib/clientes/recompra'
 
 export async function GET() {
   try {
@@ -44,6 +45,7 @@ export async function GET() {
       recordatoriosResult,
       muestrasResult,
       ultimosPedidos,
+      reponerResult,
     ] = await Promise.all([
       // ── Meta del mes ──────────────────────────────────────────────────────────
       db.select({ pedidosObjetivo: metas.pedidosObjetivo })
@@ -94,6 +96,11 @@ export async function GET() {
         .where(and(eq(pedidos.vendedorId, userId), isNull(pedidos.deletedAt)))
         .orderBy(desc(pedidos.createdAt))
         .limit(5),
+
+      // ── Clientes a los que les toca reponer (lib/clientes/recompra.engine.ts) ──
+      db.select({ total: sql<number>`count(*)::int` })
+        .from(actividadesCliente)
+        .where(and(eq(actividadesCliente.asignadoA, userId), eq(actividadesCliente.titulo, TITULO_RECOMPRA), eq(actividadesCliente.estado, 'pendiente'))),
     ])
 
     const [metaRow] = metaResult
@@ -104,6 +111,7 @@ export async function GET() {
     const [porEntregarRow] = porEntregarResult
     const [recordatoriosRow] = recordatoriosResult
     const [muestrasRow] = muestrasResult
+    const [reponerRow] = reponerResult
 
     const ultimosMovimientos = ultimosPedidos.map((p) => ({
       tipo: 'pedido',
@@ -125,6 +133,7 @@ export async function GET() {
           pedidosPorEntregar: porEntregarRow?.total ?? 0,
           recordatoriosHoy: recordatoriosRow?.total ?? 0,
           muestrasSinAvisar: muestrasRow?.total ?? 0,
+          paraReponer: reponerRow?.total ?? 0,
         },
         ultimosMovimientos,
       },
