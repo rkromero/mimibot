@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
-import { anthropic, BOT_MODEL } from '@/lib/claude/client'
+import { anthropic, BOT_MODEL, BOT_THINKING } from '@/lib/claude/client'
 import { z } from 'zod'
 import { toApiError } from '@/lib/errors'
 import {
@@ -53,10 +53,14 @@ export async function POST(req: NextRequest) {
 
     const result = await anthropic.messages.create({
       model: BOT_MODEL,
-      max_tokens: 512,
+      // Igual que el bot real: sin esto el modelo piensa y se come max_tokens,
+      // y la vista previa devolvía respuestas cortadas o vacías.
+      thinking: BOT_THINKING,
+      max_tokens: 1024,
       system,
       messages,
     })
+    if (result.stop_reason === 'max_tokens') console.warn('[bot/preview] respuesta cortada por max_tokens', result.usage)
 
     const raw = result.content
       .filter((b) => b.type === 'text')
