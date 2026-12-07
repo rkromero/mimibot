@@ -51,7 +51,8 @@ import {
 import { generarMensajeRetomar } from '@/lib/claude/bot'
 import { MOTIVO_AUTO_DESISTIO, MOTIVO_AUTO_SIN_RESPUESTA, type MotivoPerdida } from '@/lib/leads/motivos-perdida'
 import { NotFoundError, ValidationError } from '@/lib/errors'
-import { formatFechaHoraAR } from '@/lib/dates'
+import { formatFechaHoraAR, todayStrAR } from '@/lib/dates'
+import { pausarSiPostergo, pausaVigente } from './postergacion.engine'
 import {
   REASON_ULTIMO_SEGUIMIENTO,
   ULTIMO_SEGUIMIENTO_HORAS_DEFAULT,
@@ -195,6 +196,13 @@ async function processSingleFollowUp(
   lead: typeof leads.$inferSelect,
   config: typeof followUpConfig.$inferSelect | null,
 ): Promise<void> {
+  // Pospuso a una fecha ("en febrero"): no se le manda nada automático hasta el recordatorio.
+  if (pausaVigente(lead, todayStrAR())) {
+    await db.update(leads)
+      .set({ nextFollowUpAt: null, followUpStatus: 'cancelled', updatedAt: new Date() })
+      .where(eq(leads.id, lead.id))
+    return
+  }
   if (lead.followUpReason === REASON_ULTIMO_SEGUIMIENTO) {
     await procesarCierreUltimoSeguimiento(lead, config)
     return
@@ -478,6 +486,8 @@ export async function manejarRespuestaDelContacto(
   leadId: string,
   msg: { tipo: string; texto: string | null },
 ): Promise<void> {
+  // "En febrero" / "después de las fiestas": pausa con recordatorio, sin cerrar el lead.
+  if (await pausarSiPostergo(leadId, msg.texto ?? '')) return
   await cancelarSeguimientoPropuestaPorRespuesta(leadId)
   await cancelarPreguntaPropuestaVistaPorRespuesta(leadId)
   await manejarRespuestaClienteIndagacion(leadId, msg.texto ?? '')

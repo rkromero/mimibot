@@ -10,7 +10,7 @@ import {
   PLAZO_PROPUESTA_DEFAULT,
   separarResumen,
 } from '@/lib/claude/bot-context'
-import { extraerSenales, reemplazarPlazoPropuesta } from '@/lib/claude/bot-reglas'
+import { armarSeccionDatosFijos, conProductosExcluidosFijos, extraerSenales, reemplazarPlazoPropuesta } from '@/lib/claude/bot-reglas'
 import { armarSeccionCotizacion, GRAMAJE_DEFAULT_BOT } from '@/lib/claude/bot-cotizacion'
 import { listarGramajesCotizador } from '@/lib/claude/bot-propuesta'
 
@@ -43,8 +43,10 @@ export async function POST(req: NextRequest) {
     const gramajes = await listarGramajesCotizador().catch(() => [] as number[])
     const system = [
       reemplazarPlazoPropuesta(systemPrompt, plazo),
+      // Mismos datos fijos que el bot real (muestra, bobina, RNPA, film): sin esto la vista previa no los sabía.
+      armarSeccionDatosFijos(),
       armarSeccionPrecio(precioReferencia, plazo),
-      armarSeccionProductosExcluidos(productosExcluidos),
+      armarSeccionProductosExcluidos(conProductosExcluidosFijos(productosExcluidos)),
       armarSeccionPlazo(plazo),
       armarSeccionCotizacion(gramajes, gramajeDefault ?? GRAMAJE_DEFAULT_BOT),
     ]
