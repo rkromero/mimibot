@@ -44,6 +44,8 @@ export type PedidoData = {
   metodoEntrega?: 'retiro_fabrica' | 'expreso' | null
   expresoNombre?: string
   expresoDireccion?: string
+  /** Envase con el que se arma el pedido (cristal / negro); null en pedidos viejos */
+  envase?: string | null
 }
 
 // ─── Shared helpers ───────────────────────────────────────────────────────────
@@ -234,6 +236,28 @@ export const S = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#111111',
   },
+  // Envase (cristal / negro): destacado para que fábrica no se equivoque
+  envaseBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    borderWidth: 1.5,
+    borderColor: '#111111',
+    borderRadius: 4,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    marginBottom: 12,
+  },
+  envaseLabel: {
+    fontSize: 12,
+    fontFamily: 'Helvetica-Bold',
+    marginRight: 6,
+  },
+  envaseValor: {
+    fontSize: 14,
+    fontFamily: 'Helvetica-Bold',
+    textTransform: 'uppercase',
+  },
   // Signatures
   firmasSection: {
     position: 'absolute',
@@ -273,6 +297,12 @@ export const S = StyleSheet.create({
     paddingTop: 5,
   },
 })
+
+const ENVASE_TEXTO: Record<string, string> = { cristal: 'Cristal', negro: 'Negro' }
+
+export function envaseTexto(envase: string): string {
+  return ENVASE_TEXTO[envase] ?? envase
+}
 
 // ─── RemitoDocument ───────────────────────────────────────────────────────────
 
@@ -381,6 +411,14 @@ export function RemitoDocument({ data, numero, titulo }: Props) {
                 ? 'Retiro en fábrica'
                 : `Envío por expreso${data.expresoNombre ? ` — ${data.expresoNombre}` : ''}${data.expresoDireccion ? `, ${data.expresoDireccion}` : ''}`}
             </Text>
+          </View>
+        )}
+
+        {/* ── Envase: fábrica lo arma con este ─────────────────────────────── */}
+        {data.envase && (
+          <View style={S.envaseBox}>
+            <Text style={S.envaseLabel}>Envase:</Text>
+            <Text style={S.envaseValor}>{envaseTexto(data.envase)}</Text>
           </View>
         )}
 
