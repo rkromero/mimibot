@@ -128,13 +128,15 @@ export async function processBotTurn(params: {
         anthropic.messages.create({
           model: BOT_MODEL,
           thinking: BOT_THINKING,
-          max_tokens: 512,
+          // 1024: la respuesta + el bloque [RESUMEN] interno no deben cortarse.
+          max_tokens: 1024,
           system: systemPrompt,
           messages: claudeMessages,
         }),
       2,
       800,
     )
+    if (response.stop_reason === 'max_tokens') console.warn('[bot] respuesta cortada por max_tokens', response.usage)
     claudeResponse = response.content
       .filter((b) => b.type === 'text')
       .map((b) => b.text)
