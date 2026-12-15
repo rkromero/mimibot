@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 import { formatFechaHoraAR } from '@/lib/dates'
 import Link from 'next/link'
 import Avatar from '@/components/shared/Avatar'
-import AsignadoChip from '@/components/shared/AsignadoChip'
+import AsignadoSelector from '@/components/shared/AsignadoSelector'
 import LeadDetails from './LeadDetails'
 import ActivityLogPanel from './ActivityLogPanel'
 import ChatFeed from '@/components/chat/ChatFeed'
@@ -369,7 +369,7 @@ export default function LeadPanel({
                 'WhatsApp'
               )}
               {!isClienteMode && lead && (
-                <AsignadoChip nombre={lead.assignedUser?.name} color={lead.assignedUser?.avatarColor} className="ml-1" />
+                <AsignadoSelector leadId={leadId} assignedTo={lead.assignedTo} nombre={lead.assignedUser?.name} color={lead.assignedUser?.avatarColor} isAdmin={user.role === 'admin'} className="ml-1" />
               )}
             </p>
           </div>
@@ -619,7 +619,7 @@ export default function LeadPanel({
 
         <div className="flex items-center justify-between px-4 py-2 border-b border-border">
           <span className="text-xs text-muted-foreground">Asignado a</span>
-          <AsignadoChip nombre={lead.assignedUser?.name} color={lead.assignedUser?.avatarColor} className="text-xs" />
+          <AsignadoSelector leadId={leadId} assignedTo={lead.assignedTo} nombre={lead.assignedUser?.name} color={lead.assignedUser?.avatarColor} isAdmin={user.role === 'admin'} className="text-xs" />
         </div>
 
         {(tagList.length > 0 || lead.botGrado) && (

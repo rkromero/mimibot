@@ -7,6 +7,7 @@ import { ArrowLeft, Bot, MessageSquare } from 'lucide-react'
 import { cn, relativeTime } from '@/lib/utils'
 import Avatar from '@/components/shared/Avatar'
 import AsignadoChip from '@/components/shared/AsignadoChip'
+import AsignadoSelector from '@/components/shared/AsignadoSelector'
 import RecordatorioChip from '@/components/shared/RecordatorioChip'
 import LeadPanel from '@/components/lead/LeadPanel'
 import QuickReplies from '@/components/chat/QuickReplies'
@@ -198,7 +199,14 @@ export default function InboxView({ user }: Props) {
                 <p className="text-xs text-muted-foreground truncate">{panelEncabezado.secundario}</p>
               )}
               {selectedItem && (
-                <AsignadoChip nombre={selectedItem.assignedUserName} color={selectedItem.assignedUserColor} className="mt-0.5" />
+                <AsignadoSelector
+                  leadId={selectedItem.tipo === 'lead' ? selectedItem.leadId : null}
+                  assignedTo={selectedItem.assignedUserId}
+                  nombre={selectedItem.assignedUserName}
+                  color={selectedItem.assignedUserColor}
+                  isAdmin={user.role === 'admin'}
+                  className="mt-0.5"
+                />
               )}
             </div>
             {selectedItem?.tipo === 'lead' && selectedItem.leadId && (
