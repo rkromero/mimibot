@@ -717,12 +717,31 @@ async function procesarSeguimientoMuestra(
     config?.muestraSeguimientoDias ?? MUESTRA_SEGUIMIENTO_DIAS_DEFAULT,
     horario,
   )
+  // Lo que escribió el cliente desde la entrega: si ya contó que la recibió,
+  // "¿te llegó bien?" queda mal.
+  const entregadaAt = lead.muestraEntregadaAt
+  const mensajesClienteTrasEntrega = entregadaAt
+    ? (await db
+        .select({ body: messages.body })
+        .from(messages)
+        .where(and(
+          eq(messages.conversationId, conversation.id),
+          eq(messages.direction, 'inbound'),
+          gt(messages.sentAt, entregadaAt),
+        ))).map((m) => m.body ?? '')
+    : []
+  // Retiro en fábrica: registrarMuestraEntregada marca el aviso en el mismo instante de la entrega
+  const muestraEnMano = !!entregadaAt && !!lead.muestraAvisadaAt
+    && lead.muestraAvisadaAt.getTime() === entregadaAt.getTime()
+
   const accion = decidirSeguimientoMuestra({
     ahora: new Date(),
     ultimoMensajeHumanoAt,
     limite: limitePosponerMuestra(seguimientoOriginal),
     enEtapaMuestra: etapaMuestra ? lead.stageId === etapaMuestra.id : null,
     botApagadoAMano: botApagadoAMano(lead) || await botApagadoPorVendedor(lead.id),
+    muestraEnMano,
+    mensajesClienteTrasEntrega,
     horario,
   })
   if (accion.tipo === 'omitir') {

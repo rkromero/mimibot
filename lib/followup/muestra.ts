@@ -8,7 +8,9 @@
  *
  * Que el cliente conteste la guía ("¿cuánto pago de envío?", "gracias") NO
  * cancela el seguimiento: a esa altura la muestra todavía no llegó. Solo se
- * corre si la charla está activa justo cuando le toca salir.
+ * corre si la charla está activa justo cuando le toca salir. Sí se omite si el
+ * cliente ya contó que la recibió ("me llegaron", "las probé", "te hago un
+ * pedido") o si la retiró en fábrica y ya escribió después.
  */
 import { HORARIO_DEFAULT, posponerAHorarioPermitido, type HorarioPermitido } from './indagacion'
 
@@ -63,10 +65,23 @@ export function decidirSeguimientoMuestra(params: {
   limite: Date
   enEtapaMuestra: boolean | null
   botApagadoAMano: boolean
+  /** La retiró en fábrica: la tuvo en la mano desde el momento de la entrega */
+  muestraEnMano?: boolean
+  /** Textos que mandó el cliente después de la entrega de la muestra */
+  mensajesClienteTrasEntrega?: string[]
   horario?: HorarioPermitido
 }): AccionSeguimientoMuestra {
   if (params.botApagadoAMano) return { tipo: 'omitir', motivo: 'el bot está apagado a mano en esta conversación' }
   if (params.enEtapaMuestra === false) return { tipo: 'omitir', motivo: 'el lead ya no está en "Muestra enviada"' }
+
+  // "¿Te llegó bien?" queda mal si ya contó que la recibió (o que va a pedir)
+  const textos = params.mensajesClienteTrasEntrega ?? []
+  if (textos.some(confirmaRecepcionMuestra)) {
+    return { tipo: 'omitir', motivo: 'el cliente ya contó que recibió la muestra' }
+  }
+  if (params.muestraEnMano && textos.length > 0) {
+    return { tipo: 'omitir', motivo: 'la retiró en fábrica y ya charló después' }
+  }
 
   const ultimo = params.ultimoMensajeHumanoAt
   if (ultimo && params.ahora.getTime() - ultimo.getTime() < MUESTRA_CHARLA_ACTIVA_HORAS * HORA_MS) {
@@ -80,6 +95,23 @@ export function decidirSeguimientoMuestra(params: {
     return { tipo: 'posponer', hasta }
   }
   return { tipo: 'enviar' }
+}
+
+const RECEPCION = [
+  // "me llegaron", "ya llegó", "ahí nos llegaron las muestras"
+  /\b(me|nos|ya|ahi|aca|hoy|recien)\s+(me\s+|nos\s+)?(llego|llegaron)\b/,
+  /\b(llegaron|recibimos|recibi|recibido|retiramos|retire|probamos|probe|las pruebo|los pruebo)\b/,
+  // "la semana que viene te hago un pedido", "queremos hacer el pedido"
+  /\b(te|les)\s+(hago|hacemos|paso|pasamos|mando|mandamos)\s+(un|el)\s+pedido\b/,
+  /\bhacer(te|les)?\s+(un|el)\s+pedido\b/,
+]
+const NEGADA = /\bno\s+(me\s+|nos\s+|lo\s+|la\s+|los\s+|las\s+)?(llego|llegaron|recibimos|recibi|retiramos|retire|probamos|probe)\b/
+
+/** ¿El mensaje del cliente dice que ya recibió la muestra (o que va a hacer un pedido)? */
+export function confirmaRecepcionMuestra(texto: string): boolean {
+  const t = texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  if (NEGADA.test(t)) return false
+  return RECEPCION.some((re) => re.test(t))
 }
 
 /** Límite para seguir posponiendo: el seguimiento original + 10 días. */

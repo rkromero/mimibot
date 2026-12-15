@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   calcularSeguimientoMuestra,
+  confirmaRecepcionMuestra,
   decidirSeguimientoMuestra,
   limitePosponerMuestra,
   MUESTRA_SEGUIMIENTO_DIAS_DEFAULT,
@@ -31,6 +32,23 @@ describe('calcularSeguimientoMuestra', () => {
   })
 })
 
+describe('confirmaRecepcionMuestra', () => {
+  it.each([
+    'Ahí me llegaron las muestras',
+    'Muchas gracias por las muestras, Recibimos los Productos',
+    'ya llego todo joya',
+    'La próxima semana seguro te hago un pedido',
+    'las probé y están buenísimas',
+  ])('detecta "%s"', (t) => expect(confirmaRecepcionMuestra(t)).toBe(true))
+
+  it.each([
+    'todavía no me llegó',
+    'cuando lleguen te estoy avisando',
+    '¿cuánto pago de envío?',
+    'no recibimos nada',
+  ])('no confunde "%s"', (t) => expect(confirmaRecepcionMuestra(t)).toBe(false))
+})
+
 describe('decidirSeguimientoMuestra', () => {
   const ahora = new Date('2026-11-01T15:00:00Z') // 12:00 Argentina
   const limite = limitePosponerMuestra(ahora)
@@ -39,6 +57,29 @@ describe('decidirSeguimientoMuestra', () => {
   it('se manda aunque el cliente haya contestado la guía días atrás', () => {
     // Caso real: contestó "¿tengo que abonar el envío?" 5 minutos después de la guía, hace 3 días
     const r = decidirSeguimientoMuestra({ ...base, ultimoMensajeHumanoAt: new Date('2026-10-29T02:19:00Z') })
+    expect(r).toEqual({ tipo: 'enviar' })
+  })
+
+  it('no se manda si el cliente ya contó que la recibió (caso Macrocafe)', () => {
+    const r = decidirSeguimientoMuestra({
+      ...base,
+      ultimoMensajeHumanoAt: null,
+      mensajesClienteTrasEntrega: ['Ahí me llegaron las muestras a la noche las pruebo tranquilo Y después les cuento'],
+    })
+    expect(r).toEqual({ tipo: 'omitir', motivo: 'el cliente ya contó que recibió la muestra' })
+  })
+
+  it('si la retiró en fábrica y el cliente ya escribió después, no se manda', () => {
+    const r = decidirSeguimientoMuestra({ ...base, ultimoMensajeHumanoAt: null, muestraEnMano: true, mensajesClienteTrasEntrega: ['Hola'] })
+    expect(r.tipo).toBe('omitir')
+  })
+
+  it('por expreso, preguntar por el envío no cancela', () => {
+    const r = decidirSeguimientoMuestra({
+      ...base,
+      ultimoMensajeHumanoAt: null,
+      mensajesClienteTrasEntrega: ['¿Tengo que abonar el envío?', 'cuando lleguen te estoy avisando'],
+    })
     expect(r).toEqual({ tipo: 'enviar' })
   })
 
