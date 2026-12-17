@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { Plus, Minus, Trash2, CheckCircle, Package, Search, X, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { nombreCompleto, nombrePrincipal, nombreSecundario } from '@/lib/clientes/nombre'
@@ -26,7 +26,7 @@ import {
   type EntregaFormState,
   type ExpresoGuardado,
 } from '@/lib/pedidos/metodo-entrega'
-import { ENVASES, ENVASE_LABEL, type Envase } from '@/lib/validations/pedidos'
+import { ENVASES, ENVASE_LABEL, esMarcaConEnvase, type Envase } from '@/lib/validations/pedidos'
 
 function comoEnvase(v: string | null | undefined): Envase | null {
   return (ENVASES as readonly string[]).includes(v ?? '') ? (v as Envase) : null
@@ -128,11 +128,38 @@ export default function CreatePedidoModal({ clienteId, onClose, onPedidoCreado }
   const vendedorName = session?.user?.name ?? null
   // Paso "Entrega" (retiro / expreso): agentes, admin y gerente. 'vendedor' queda congelado.
   const conEntrega = tieneFlujoMetodoEntrega(session?.user?.role)
-  const envaseStep = conEntrega ? 3 : 2
-  const confirmStep = envaseStep + 1
-  const stepLabels = conEntrega
-    ? ['Cliente', 'Productos', 'Entrega', 'Envase', 'Confirmar']
-    : ['Cliente', 'Productos', 'Envase', 'Confirmar']
+
+  // El paso "Envase" (cristal / negro) aparece solo si el pedido lleva
+  // productos CDA: las demás marcas tienen su propio packaging. Misma query
+  // (y caché) que ProductSheet, que trae la marca de cada producto.
+  const { data: productosActivos } = useQuery<Array<{ id: string; marcaNombre: string | null }>>({
+    queryKey: ['productos-activos'],
+    queryFn: async () => {
+      const res = await fetch('/api/productos?activo=true&limit=200')
+      if (!res.ok) return []
+      const json = await res.json() as { data: Array<{ id: string; marcaNombre: string | null }> }
+      return json.data
+    },
+    staleTime: 60_000,
+  })
+  const idsConEnvase = useMemo(
+    () => new Set((productosActivos ?? []).filter(p => esMarcaConEnvase(p.marcaNombre)).map(p => p.id)),
+    [productosActivos],
+  )
+  // Mientras no se sabe la marca de los productos, se pregunta por las dudas
+  // (el server igual valida).
+  const requiereEnvase = !productosActivos || items.some(i => idsConEnvase.has(i.productoId))
+
+  // Paso que sigue a la entrega (o a productos si no hay paso de entrega)
+  const pasoTrasEntrega = conEntrega ? 3 : 2
+  const envaseStep = requiereEnvase ? pasoTrasEntrega : -1
+  const confirmStep = pasoTrasEntrega + (requiereEnvase ? 1 : 0)
+  const stepLabels = [
+    'Cliente', 'Productos',
+    ...(conEntrega ? ['Entrega'] : []),
+    ...(requiereEnvase ? ['Envase'] : []),
+    'Confirmar',
+  ]
 
   // Get selected cliente details + productos habituales (top compras del cliente)
   type ProductoHabitual = { id: string; nombre: string; precio: string; sku: string | null; totalCantidad: number }
@@ -363,7 +390,7 @@ export default function CreatePedidoModal({ clienteId, onClose, onPedidoCreado }
       setError('Quedan productos dictados sin resolver: elegí cuál es o descartalos (arriba, en amarillo)')
       return
     }
-    if (!envase) {
+    if (requiereEnvase && !envase) {
       setError('Elegí el envase del pedido: cristal o negro')
       setStep(envaseStep)
       return
@@ -386,7 +413,7 @@ export default function CreatePedidoModal({ clienteId, onClose, onPedidoCreado }
           condicionPago,
           fechaEntrega,
           costoEnvio: envioMonto,
-          envase,
+          envase: requiereEnvase ? envase : null,
           items: items.map(i => {
             const precio = parseFloat(i.precioUnitario)
             return {
@@ -777,7 +804,7 @@ export default function CreatePedidoModal({ clienteId, onClose, onPedidoCreado }
               {/* Footer step 2 (entrega) */}
               <div className="p-4 border-t border-border bg-card shrink-0">
                 <button
-                  onClick={() => setStep(envaseStep)}
+                  onClick={() => setStep(pasoTrasEntrega)}
                   disabled={!entregaCompleta(entregaForm, expresoGuardado)}
                   className="w-full py-4 bg-primary text-primary-foreground rounded-xl text-base font-semibold disabled:opacity-50"
                 >
@@ -860,12 +887,14 @@ export default function CreatePedidoModal({ clienteId, onClose, onPedidoCreado }
                       </div>
                     </div>
                   ))}
-                  <div className="flex justify-between items-center text-sm pt-2 border-t border-border">
-                    <span className="text-muted-foreground">Envase</span>
-                    <button onClick={() => setStep(envaseStep)} className="font-semibold text-foreground underline decoration-dotted">
-                      {envase ? ENVASE_LABEL[envase] : 'Sin elegir'}
-                    </button>
-                  </div>
+                  {requiereEnvase && (
+                    <div className="flex justify-between items-center text-sm pt-2 border-t border-border">
+                      <span className="text-muted-foreground">Envase</span>
+                      <button onClick={() => setStep(envaseStep)} className="font-semibold text-foreground underline decoration-dotted">
+                        {envase ? ENVASE_LABEL[envase] : 'Sin elegir'}
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Descuento */}

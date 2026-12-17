@@ -9,7 +9,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
-const { mockAuthFn, mockGetSessionContext, mockClientesFindFirst, mockCrear, mockUpdateSet } = vi.hoisted(() => ({
+const { mockAuthFn, mockGetSessionContext, mockClientesFindFirst, mockCrear, mockUpdateSet, mockLlevaEnvase } = vi.hoisted(() => ({
+  mockLlevaEnvase: vi.fn(),
   mockUpdateSet: vi.fn(),
   mockAuthFn: vi.fn(),
   mockGetSessionContext: vi.fn(),
@@ -40,6 +41,7 @@ vi.mock('@/lib/authz/marcas', () => ({
   assertPuedeCargarProductos: vi.fn().mockResolvedValue(undefined),
   marcaVisibleFilter: vi.fn().mockResolvedValue(undefined),
 }))
+vi.mock('@/lib/pedidos/envase', () => ({ pedidoLlevaEnvase: mockLlevaEnvase }))
 vi.mock('@/lib/whatsapp/notificaciones', () => ({ notificarPedidoCreado: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/api/cache', () => ({ cachedJson: vi.fn() }))
 
@@ -66,6 +68,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockClientesFindFirst.mockResolvedValue({ id: CLIENTE_ID, territorioId: null, expresoNombre: null, expresoDireccion: null })
   mockCrear.mockResolvedValue({ id: 'pedido-1', estado: 'pendiente_aprobacion', total: '200.00' })
+  mockLlevaEnvase.mockResolvedValue(true)
 })
 
 describe('POST /api/pedidos — estado inicial', () => {
@@ -92,7 +95,7 @@ describe('POST /api/pedidos — estado inicial', () => {
     expect(mockCrear.mock.calls[0]![6]).toMatchObject({ crearComoPendienteAprobacion: true })
   })
 
-  it('el envase es obligatorio', async () => {
+  it('pedido con productos CDA: el envase es obligatorio', async () => {
     mockAuthFn.mockResolvedValue(session('agent'))
     mockGetSessionContext.mockResolvedValue(ctx('agent'))
 
@@ -112,5 +115,27 @@ describe('POST /api/pedidos — estado inicial', () => {
     expect(res.status).toBe(201)
     expect(mockCrear.mock.calls[0]![6]).toMatchObject({ envase: 'cristal' })
     expect(mockUpdateSet).toHaveBeenCalledWith(expect.objectContaining({ envase: 'cristal' }))
+  })
+
+  it('pedido sin productos CDA: no pide envase ni lo guarda', async () => {
+    mockAuthFn.mockResolvedValue(session('agent'))
+    mockGetSessionContext.mockResolvedValue(ctx('agent'))
+    mockLlevaEnvase.mockResolvedValue(false)
+
+    const res = await POST(req({ envase: 'negro' }))
+
+    expect(res.status).toBe(201)
+    expect(mockCrear.mock.calls[0]![6]).toMatchObject({ envase: null })
+    expect(mockUpdateSet).not.toHaveBeenCalledWith(expect.objectContaining({ envase: expect.anything() }))
+  })
+
+  it('pedido sin productos CDA: se crea sin mandar envase', async () => {
+    mockAuthFn.mockResolvedValue(session('agent'))
+    mockGetSessionContext.mockResolvedValue(ctx('agent'))
+    mockLlevaEnvase.mockResolvedValue(false)
+
+    const res = await POST(req({}))
+
+    expect(res.status).toBe(201)
   })
 })

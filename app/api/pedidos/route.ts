@@ -12,6 +12,7 @@ import { parsePagination } from '@/lib/api/pagination'
 import { esRolVentas, tieneFlujoMetodoEntrega } from '@/lib/authz/roles'
 import { resolverEntrega, type ExpresoGuardado } from '@/lib/pedidos/metodo-entrega'
 import { assertPuedeCargarProductos } from '@/lib/authz/marcas'
+import { pedidoLlevaEnvase } from '@/lib/pedidos/envase'
 
 export async function GET(req: NextRequest) {
   try {
@@ -163,6 +164,14 @@ export async function POST(req: NextRequest) {
     // Cada producto debe pertenecer a una marca habilitada para el usuario.
     await assertPuedeCargarProductos(session.user, input.items.map((i) => i.productoId))
 
+    // Envase (cristal / negro): solo para pedidos con productos CDA; las demás
+    // marcas llevan su propio packaging y no guardan envase.
+    const llevaEnvase = await pedidoLlevaEnvase(input.items.map((i) => i.productoId))
+    if (llevaEnvase && !input.envase) {
+      return NextResponse.json({ error: 'Elegí el envase del pedido: cristal o negro' }, { status: 400 })
+    }
+    const envase = llevaEnvase ? input.envase! : null
+
     let vendedorId: string = session.user.id
     let creadoPor: string | null = null
     let territorioIdImputado: string | null = null
@@ -258,14 +267,16 @@ export async function POST(req: NextRequest) {
         expresoNombre: entrega.expresoNombre,
         expresoDireccion: entrega.expresoDireccion,
         esReparto: ctx.role === 'vendedor',
-        envase: input.envase,
+        envase,
         descuento: input.descuento ?? 0,
         costoEnvio: input.costoEnvio ?? 0,
       },
     )
 
-    // El cliente recuerda el envase: el próximo pedido lo trae preseleccionado
-    await db.update(clientes).set({ envase: input.envase, updatedAt: new Date() }).where(eq(clientes.id, input.clienteId))
+    // El cliente recuerda el envase: el próximo pedido CDA lo trae preseleccionado
+    if (envase) {
+      await db.update(clientes).set({ envase, updatedAt: new Date() }).where(eq(clientes.id, input.clienteId))
+    }
 
     // Fire-and-forget: WhatsApp confirmation (best-effort, never blocks creation)
     void notificarPedidoCreado(input.clienteId, pedido.id, pedido.total)
