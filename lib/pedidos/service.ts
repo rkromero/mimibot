@@ -49,6 +49,8 @@ export async function crearPedidoConItems(
     esReparto?: boolean
     /** Envase con el que se arma ('cristal' | 'negro') */
     envase?: string | null
+    /** Solo muestras: si va con maicena (null = no se preguntó) */
+    incluyeMaicena?: boolean | null
     /** 'muestra' para la muestra CDA cargada desde el lead (default 'venta') */
     tipo?: 'venta' | 'muestra'
     /** Lead que originó la muestra (solo tipo = 'muestra') */
@@ -123,6 +125,7 @@ export async function crearPedidoConItems(
         expresoNombre: extra?.expresoNombre ?? null,
         expresoDireccion: extra?.expresoDireccion ?? null,
         envase: extra?.envase ?? null,
+        incluyeMaicena: extra?.incluyeMaicena ?? null,
         esReparto: extra?.esReparto ?? false,
         tipo: extra?.tipo ?? 'venta',
         leadId: extra?.leadId ?? null,

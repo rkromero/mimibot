@@ -125,11 +125,16 @@ const AGENTE_ID = 'eeeeeeee-0000-0000-0000-000000000001'
 
 const params = Promise.resolve({ id: LEAD_ID })
 
-function postReq(body?: unknown) {
+// La respuesta de maicena es obligatoria: los tests que no la prueban mandan
+// `false` por defecto. `sinMaicena` arma el body tal cual (sin agregarla).
+function postReq(body?: unknown, { sinMaicena = false }: { sinMaicena?: boolean } = {}) {
+  const conMaicena = body && typeof body === 'object' && !sinMaicena && !('incluyeMaicena' in body)
+    ? { incluyeMaicena: false, ...body }
+    : body
   return new NextRequest(`http://localhost/api/leads/${LEAD_ID}/muestra`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: conMaicena === undefined ? undefined : JSON.stringify(conMaicena),
   })
 }
 
@@ -215,6 +220,22 @@ describe('POST /api/leads/[id]/muestra', () => {
     const json = await res.json()
     expect(json.error).toMatch(/retiro en fábrica|expreso/i)
     expect(mockCrearPedidoConItems).not.toHaveBeenCalled()
+  })
+
+  it('sin responder si incluye maicena → 400 y no se crea el pedido', async () => {
+    const { POST } = await loadRoute()
+    const res = await POST(postReq({ metodoEntrega: 'retiro_fabrica' }, { sinMaicena: true }), { params })
+    expect(res.status).toBe(400)
+    const json = await res.json()
+    expect(json.error).toMatch(/maicena/i)
+    expect(mockCrearPedidoConItems).not.toHaveBeenCalled()
+  })
+
+  it('la respuesta de maicena viaja al pedido', async () => {
+    const { POST } = await loadRoute()
+    const res = await POST(postReq({ metodoEntrega: 'retiro_fabrica', incluyeMaicena: true }), { params })
+    expect(res.status).toBe(201)
+    expect(mockCrearPedidoConItems.mock.calls[0]![6]).toMatchObject({ incluyeMaicena: true })
   })
 
   it('sin body → 400', async () => {

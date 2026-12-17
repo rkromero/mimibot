@@ -156,6 +156,7 @@ export async function emitirDocumento(
     expresoNombre: pedido.expresoNombre ?? undefined,
     expresoDireccion: pedido.expresoDireccion ?? undefined,
     envase: pedido.envase ?? null,
+    incluyeMaicena: pedido.incluyeMaicena ?? null,
   }
 
   // 5. Render PDF. El título ("Juan Perez - Proforma 000141") va en los

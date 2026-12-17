@@ -30,6 +30,8 @@ export type CrearMuestraInput = {
   metodoEntrega: MetodoEntregaMuestra
   expresoNombre?: string | null
   expresoDireccion?: string | null
+  /** Si la muestra va con maicena (lo pregunta el modal del lead; el bot no lo sabe → null) */
+  incluyeMaicena?: boolean | null
   /** Usuario a cuyo nombre se carga (creadoPor / registradoPor / actividad) */
   userId: string
   /** Chequeo de permisos sobre el producto (la ruta lo hace con la sesión; el bot no lo necesita) */
@@ -139,6 +141,7 @@ export async function crearMuestraParaLead(input: CrearMuestraInput): Promise<Mu
       expresoDireccion,
       tipo: 'muestra',
       leadId: lead.id,
+      incluyeMaicena: input.incluyeMaicena ?? null,
     },
   )
 

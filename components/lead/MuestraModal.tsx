@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { cn } from '@/lib/utils'
 import Stepper from '@/components/shared/Stepper'
 import MetodoEntregaStep from '@/components/crm/pedidos/MetodoEntregaStep'
 import {
@@ -31,6 +32,8 @@ type MuestraInfo = {
 export default function MuestraModal({ leadId, onClose, onCreated }: Props) {
   const queryClient = useQueryClient()
   const [form, setForm] = useState<EntregaFormState>(ENTREGA_FORM_INICIAL)
+  // Obligatorio y sin valor por defecto: quien carga tiene que elegir
+  const [incluyeMaicena, setIncluyeMaicena] = useState<boolean | null>(null)
   const [isPending, setIsPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -50,19 +53,19 @@ export default function MuestraModal({ leadId, onClose, onCreated }: Props) {
     ? { nombre: info.cliente.expresoNombre, direccion: info.cliente.expresoDireccion }
     : null
 
-  const puedeConfirmar = entregaCompleta(form, expresoGuardado)
+  const puedeConfirmar = entregaCompleta(form, expresoGuardado) && incluyeMaicena !== null
 
   async function handleSubmit() {
     if (!puedeConfirmar || isPending) return
     const payload = buildEntregaPayload(form, expresoGuardado)
-    if (!payload) return
+    if (!payload || incluyeMaicena === null) return
     setIsPending(true)
     setError(null)
     try {
       const res = await fetch(`/api/leads/${leadId}/muestra`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, incluyeMaicena }),
       })
       const json = await res.json() as { data?: { pedidoId: string }; error?: string }
       if (!res.ok || !json.data) {
@@ -97,6 +100,28 @@ export default function MuestraModal({ leadId, onClose, onCreated }: Props) {
             simbólico de la muestra se salda automáticamente, así el cliente no queda con deuda.
           </p>
           <MetodoEntregaStep form={form} onChange={setForm} expresoGuardado={expresoGuardado} />
+
+          <div className="space-y-2">
+            <p className="text-base font-semibold text-foreground">¿La muestra incluye maicena?</p>
+            <div className="grid grid-cols-2 gap-2">
+              {([[true, 'Sí, con maicena'], [false, 'No, sin maicena']] as const).map(([valor, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setIncluyeMaicena(valor)}
+                  aria-pressed={incluyeMaicena === valor}
+                  className={cn(
+                    'py-3 rounded-xl border text-sm font-semibold transition-colors',
+                    incluyeMaicena === valor
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border text-foreground hover:bg-accent',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         <div className="p-4 border-t border-border bg-card shrink-0">

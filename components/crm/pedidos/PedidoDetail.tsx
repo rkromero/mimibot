@@ -71,6 +71,8 @@ type Pedido = {
   metodoEntrega: 'expreso' | 'retiro_fabrica' | null
   /** 'cristal' | 'negro'; null en pedidos cargados antes de pedir el envase */
   envase?: string | null
+  /** Solo muestras: si va con maicena (null = no se preguntó) */
+  incluyeMaicena?: boolean | null
   esReparto: boolean
   tipo?: 'venta' | 'muestra'
   /** Número de la proforma / remito vigente (null: la próxima emisión saca número nuevo) */
@@ -870,6 +872,12 @@ export default function PedidoDetail({ id }: Props) {
               <span className="text-muted-foreground">Sin indicar</span>
             )}
           </div>
+          {pedido.incluyeMaicena != null && (
+            <div className="flex gap-2 text-sm">
+              <span className="text-muted-foreground w-24 shrink-0">Maicena:</span>
+              <span className="font-semibold text-foreground">{pedido.incluyeMaicena ? 'Incluye' : 'No incluye'}</span>
+            </div>
+          )}
           <div className="flex gap-2 text-sm">
             <span className="text-muted-foreground w-24 shrink-0">Notas:</span>
             {editMode ? (

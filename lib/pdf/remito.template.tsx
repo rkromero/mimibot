@@ -46,6 +46,8 @@ export type PedidoData = {
   expresoDireccion?: string
   /** Envase con el que se arma el pedido (cristal / negro); null en pedidos viejos */
   envase?: string | null
+  /** Solo muestras: si va con maicena; null = no se preguntó (no se imprime) */
+  incluyeMaicena?: boolean | null
 }
 
 // ─── Shared helpers ───────────────────────────────────────────────────────────
@@ -419,6 +421,13 @@ export function RemitoDocument({ data, numero, titulo }: Props) {
           <View style={S.envaseBox}>
             <Text style={S.envaseLabel}>Envase:</Text>
             <Text style={S.envaseValor}>{envaseTexto(data.envase)}</Text>
+          </View>
+        )}
+
+        {/* ── Maicena (solo muestras): se imprime el sí y el no ─────────────── */}
+        {data.incluyeMaicena != null && (
+          <View style={S.envaseBox}>
+            <Text style={S.envaseValor}>{data.incluyeMaicena ? 'Incluye maicena' : 'Sin maicena'}</Text>
           </View>
         )}
 

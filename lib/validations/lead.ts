@@ -208,6 +208,11 @@ export const muestraLeadSchema = z.object({
   }),
   expresoNombre: z.string().trim().max(200).optional().nullable(),
   expresoDireccion: z.string().trim().max(500).optional().nullable(),
+  // Obligatorio: fábrica tiene que saber si la muestra va con maicena
+  incluyeMaicena: z.boolean({
+    required_error: 'Indicá si la muestra incluye maicena',
+    invalid_type_error: 'Indicá si la muestra incluye maicena',
+  }),
 })
 
 export type CreateLeadInput = z.infer<typeof createLeadSchema>

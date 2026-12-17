@@ -620,6 +620,9 @@ export const pedidos = pgTable('pedidos', {
   expresoDireccion: text('expreso_direccion'),
   /** Envase con el que se arma el pedido ('cristal' | 'negro'); null en pedidos viejos */
   envase: text('envase'),
+  /** Solo muestras cargadas desde el lead: si la muestra va con maicena.
+   *  null = no se preguntó (pedidos de venta, muestras viejas o del bot) */
+  incluyeMaicena: boolean('incluye_maicena'),
   entregadoAt: timestamp('entregado_at', { mode: 'date', withTimezone: true }),
   entregadoPor: uuid('entregado_por').references(() => users.id),
   firmaUrl: text('firma_url'),

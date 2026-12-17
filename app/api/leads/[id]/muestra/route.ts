@@ -48,7 +48,7 @@ export async function GET(
  * pedido con el producto "Muestra" de la marca CDA (cantidad 1, precio del
  * producto).
  *
- * Body: `{ metodoEntrega: 'retiro_fabrica' | 'expreso', expresoNombre?, expresoDireccion? }`
+ * Body: `{ metodoEntrega: 'retiro_fabrica' | 'expreso', expresoNombre?, expresoDireccion?, incluyeMaicena: boolean }`
  * — el mismo paso "Entrega" que cargan los agentes, así fábrica sabe qué
  * muestras se retiran y cuáles hay que despachar (y por qué expreso).
  *
@@ -96,6 +96,7 @@ export async function POST(
       metodoEntrega: input.metodoEntrega,
       expresoNombre: input.expresoNombre ?? null,
       expresoDireccion: input.expresoDireccion ?? null,
+      incluyeMaicena: input.incluyeMaicena,
       userId: session.user.id,
       verificarPermisos: (productoId) => assertPuedeCargarProductos(session.user, [productoId]),
       origen: 'ficha',

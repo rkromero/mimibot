@@ -32,6 +32,8 @@ type PedidoFabrica = {
   expresoDireccion: string | null
   /** 'cristal' | 'negro'; null en pedidos viejos */
   envase?: string | null
+  /** Solo muestras: si va con maicena (null = no se preguntó) */
+  incluyeMaicena?: boolean | null
   observaciones: string | null
   cliente: {
     id: string
@@ -455,6 +457,9 @@ export default function FabricaConfirmadosView() {
                     </td>
                     <td className="px-3 py-3 text-muted-foreground max-w-[220px] truncate" title={pedido.items.map(i => `${i.producto.nombre} (${i.producto.marca?.nombre ?? 'Sin marca'}) ×${i.cantidad}`).join(', ')}>
                       {pedido.envase && <span className="block text-xs font-semibold text-foreground">Envase {envaseLabel(pedido.envase)}</span>}
+                      {pedido.incluyeMaicena != null && (
+                        <span className="block text-xs font-semibold text-foreground">{pedido.incluyeMaicena ? 'Con maicena' : 'Sin maicena'}</span>
+                      )}
                       {productosResumen(pedido.items)}
                     </td>
                     <td className="px-3 py-3">
@@ -550,6 +555,14 @@ export default function FabricaConfirmadosView() {
                     <div className="flex items-center gap-2 px-4 py-2 border-b border-border text-sm">
                       <Package size={14} className="shrink-0 text-muted-foreground" />
                       <span><span className="font-medium">Envase:</span> <span className="font-semibold">{envaseLabel(pedido.envase)}</span></span>
+                    </div>
+                  )}
+
+                  {/* Maicena (solo muestras) */}
+                  {pedido.incluyeMaicena != null && (
+                    <div className="flex items-center gap-2 px-4 py-2 border-b border-border text-sm">
+                      <Package size={14} className="shrink-0 text-muted-foreground" />
+                      <span><span className="font-medium">Maicena:</span> <span className="font-semibold">{pedido.incluyeMaicena ? 'Incluye' : 'No incluye'}</span></span>
                     </div>
                   )}
 
