@@ -11,7 +11,8 @@
  *    cron externo). Sin esto, en Railway no hay nada que dispare los
  *    seguimientos automáticos (propuesta enviada, estancamiento, sin
  *    respuesta) y los recordatorios de seña de las proformas sin pago (ver
- *    lib/followup/sena.engine.ts). Se desactiva con FOLLOWUP_SCHEDULER=off (por ejemplo si se
+ *    lib/followup/sena.engine.ts) y los recordatorios de recompra a los vendedores
+ *    (lib/clientes/recompra.engine.ts). Se desactiva con FOLLOWUP_SCHEDULER=off (por ejemplo si se
  *    configura un cron externo, para no procesar dos veces).
  *
  * 3. Envíos masivos de plantillas: cada minuto arranca los envíos programados
@@ -27,6 +28,7 @@ import { retomarTurnosBotPendientes } from '@/lib/claude/bot-debounce'
 import { processFollowUps } from '@/lib/followup/engine'
 import { procesarRecordatoriosSena } from '@/lib/followup/sena.engine'
 import { procesarClientesSinRespuesta } from '@/lib/followup/sin-respuesta.engine'
+import { procesarRecordatoriosRecompra } from '@/lib/clientes/recompra.engine'
 import { procesarEnviosMasivosPendientes } from '@/lib/envios-masivos/procesar'
 import { sincronizarPlantillas } from '@/lib/whatsapp/templates-sync'
 
@@ -109,6 +111,12 @@ export function registrarSchedulers(): void {
       if (n > 0) console.log(`[followup] avisos de cliente sin respuesta: ${n}`)
     } catch (err) {
       console.error('[followup] avisos de cliente sin respuesta:', err)
+    }
+    try {
+      const n = await procesarRecordatoriosRecompra()
+      if (n > 0) console.log(`[followup] recordatorios de recompra: ${n}`)
+    } catch (err) {
+      console.error('[followup] recordatorios de recompra:', err)
     }
   }
 

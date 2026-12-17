@@ -2,6 +2,7 @@ import React from 'react'
 import path from 'path'
 import fs from 'fs'
 import { Document, Page, View, Text, Image, Font, StyleSheet } from '@react-pdf/renderer'
+import { calcularPrecioReventa, tiemposPropuesta } from './propuesta-extras'
 
 // ─── Fuentes ──────────────────────────────────────────────────────────────────
 // Montserrat estático para el PDF: la carga de next/font en app/layout.tsx solo
@@ -172,7 +173,7 @@ const E = StyleSheet.create({
   headerMeta: { alignItems: 'flex-end' },
   propNumero: { fontSize: 15, fontWeight: 'bold', color: ROJO },
   headerMetaText: { fontSize: 8.5, color: GRIS, marginTop: 2 },
-  franjaRoja: { height: 4, backgroundColor: ROJO, marginBottom: 16 },
+  franjaRoja: { height: 4, backgroundColor: ROJO, marginBottom: 12 },
 
   // Cliente
   clientBox: {
@@ -181,8 +182,8 @@ const E = StyleSheet.create({
     borderLeftWidth: 3,
     borderLeftColor: ROJO,
     borderRadius: 3,
-    padding: 10,
-    marginBottom: 16,
+    padding: 8,
+    marginBottom: 8,
   },
   clientCol: { flex: 1, paddingRight: 6 },
   label: { fontSize: 7, fontWeight: 'bold', color: GRIS, textTransform: 'uppercase', marginBottom: 2 },
@@ -190,7 +191,7 @@ const E = StyleSheet.create({
 
   // Servicio
   servicioTitle: { fontSize: 13, fontWeight: 'bold', color: CARBON, marginBottom: 3 },
-  servicioDetalle: { fontSize: 9.5, color: GRIS, marginBottom: 14 },
+  servicioDetalle: { fontSize: 9.5, color: GRIS, marginBottom: 8 },
 
   // Tabla de escenarios
   tableTitle: { fontSize: 9, fontWeight: 'bold', color: CARBON, textTransform: 'uppercase', marginBottom: 5, letterSpacing: 0.5 },
@@ -205,7 +206,7 @@ const E = StyleSheet.create({
     flexDirection: 'row',
     borderBottomWidth: 1,
     borderBottomColor: BORDE,
-    paddingVertical: 6,
+    paddingVertical: 3,
     alignItems: 'center',
   },
   trElegido: { backgroundColor: ROJO_SUAVE },
@@ -224,7 +225,22 @@ const E = StyleSheet.create({
     marginTop: 6,
   },
   setupText: { fontSize: 8.5, color: CARBON },
-  notaTabla: { fontSize: 7.5, color: GRIS, marginTop: 5 },
+  notaTabla: { fontSize: 7.5, color: GRIS, marginTop: 4 },
+
+  // Precio de reventa + tiempos (dos columnas)
+  extrasRow: { flexDirection: 'row', marginTop: 6 },
+  extraBox: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: BORDE,
+    borderRadius: 3,
+    padding: 5,
+  },
+  extraBoxIzq: { marginRight: 8 },
+  extraTitle: { fontSize: 8, fontWeight: 'bold', color: CARBON, textTransform: 'uppercase', marginBottom: 3, letterSpacing: 0.5 },
+  extraLinea: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 1 },
+  extraTexto: { fontSize: 7.5, color: GRIS, flex: 1, paddingRight: 4 },
+  extraValor: { fontSize: 7.5, fontWeight: 'bold', color: CARBON },
 
   // Condiciones
   condBox: {
@@ -232,8 +248,8 @@ const E = StyleSheet.create({
     borderWidth: 1,
     borderColor: BORDE,
     borderRadius: 3,
-    padding: 10,
-    marginTop: 16,
+    padding: 8,
+    marginTop: 6,
   },
   condTitle: { fontSize: 8.5, fontWeight: 'bold', color: CARBON, textTransform: 'uppercase', marginBottom: 4, letterSpacing: 0.5 },
   condText: { fontSize: 7.5, color: GRIS, lineHeight: 1.4, marginBottom: 3 },
@@ -259,6 +275,9 @@ const E = StyleSheet.create({
 export function PropuestaDocument({ data }: { data: PropuestaPdfData }) {
   const numeroFmt = formatNumeroPropuesta(data.numero)
   const setupElegido = data.escenarios.find((e) => e.elegido)?.setup ?? 0
+  const escenarioElegido = data.escenarios.find((e) => e.elegido) ?? data.escenarios[0]
+  const reventa = escenarioElegido ? calcularPrecioReventa(escenarioElegido.precioUnitNeto) : null
+  const tiempos = tiemposPropuesta(data.packaging)
 
   const footerLinea1 = [
     data.empresa.nombre || 'ALIPRO',
@@ -345,6 +364,36 @@ export function PropuestaDocument({ data }: { data: PropuestaPdfData }) {
             ? ' El cargo de setup ya está incluido en el neto y el total de cada escenario.'
             : ''}
         </Text>
+
+        {/* 4b ── Precio de reventa sugerido + tiempos reales */}
+        <View style={E.extrasRow} wrap={false}>
+          {reventa && (
+            <View style={[E.extraBox, E.extraBoxIzq]}>
+              <Text style={E.extraTitle}>Reventa sugerida (orientativa)</Text>
+              <View style={E.extraLinea}>
+                <Text style={E.extraTexto}>Tu costo por alfajor (con IVA)</Text>
+                <Text style={E.extraValor}>{money(reventa.costoConIva)}</Text>
+              </View>
+              <View style={E.extraLinea}>
+                <Text style={E.extraTexto}>Vendés al comercio (+20%)</Text>
+                <Text style={E.extraValor}>{money(reventa.alComercio)}</Text>
+              </View>
+              <View style={E.extraLinea}>
+                <Text style={E.extraTexto}>El comercio al público (+30% a +50%)</Text>
+                <Text style={E.extraValor}>{money(reventa.alPublicoMin)} a {money(reventa.alPublicoMax)}</Text>
+              </View>
+            </View>
+          )}
+          <View style={E.extraBox}>
+            <Text style={E.extraTitle}>Tiempos desde hoy</Text>
+            {tiempos.map((t) => (
+              <View key={t.titulo} style={E.extraLinea}>
+                <Text style={E.extraTexto}>{t.titulo}</Text>
+                <Text style={E.extraValor}>{t.plazo}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
 
         {/* 5 ── Condiciones comerciales (la cláusula de packaging solo si es personalizado) */}
         <View style={E.condBox}>

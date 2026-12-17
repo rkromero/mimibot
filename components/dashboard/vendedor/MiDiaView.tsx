@@ -21,6 +21,7 @@ type ParaHoy = {
   recordatoriosHoy: number
   /** Muestras entregadas a las que falta avisarle al cliente */
   muestrasSinAvisar: number
+  paraReponer: number
 }
 
 type HoyData = {
@@ -48,6 +49,7 @@ const EMPTY_PARA_HOY: ParaHoy = {
   pedidosPorEntregar: 0,
   recordatoriosHoy: 0,
   muestrasSinAvisar: 0,
+  paraReponer: 0,
 }
 
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
