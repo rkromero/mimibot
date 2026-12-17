@@ -2,7 +2,8 @@
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Calculator, AlertTriangle, X, Download, MessageCircle, Mail, Trash2 } from 'lucide-react'
+import { useSession } from 'next-auth/react'
+import { Calculator, AlertTriangle, X, Download, MessageCircle, Mail, Trash2, Check, Ban } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatFechaAR, formatFechaInstanteAR } from '@/lib/dates'
 import ConfirmDeleteModal from '@/components/shared/ConfirmDeleteModal'
@@ -395,6 +396,9 @@ export function PropuestasList({ leadId, mobile }: { leadId: string; mobile?: bo
   const [eliminando, setEliminando] = useState<PropuestaResumen | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [resolviendo, setResolviendo] = useState<string | null>(null)
+  const { data: session } = useSession()
+  const esAdmin = session?.user?.role === 'admin'
 
   const { data: propuestas = [], isLoading } = useQuery<PropuestaResumen[]>({
     queryKey: ['lead-propuestas', leadId],
@@ -441,6 +445,30 @@ export function PropuestasList({ leadId, mobile }: { leadId: string; mobile?: bo
   function descargar(p: PropuestaResumen) {
     window.open(`/api/propuestas/${p.id}/pdf`, '_blank')
     void registrarEnvio(p.id, 'descarga')
+  }
+
+  // Admin: aprueba o rechaza una propuesta con descuento sobre el tope
+  async function resolver(p: PropuestaResumen, estado: 'aprobada' | 'rechazada') {
+    setResolviendo(p.id)
+    try {
+      const res = await fetch(`/api/propuestas/${p.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ estado }),
+      })
+      const json = await res.json() as { error?: string }
+      if (!res.ok) {
+        toast.error(json.error ?? 'Error al resolver la propuesta')
+        return
+      }
+      void queryClient.invalidateQueries({ queryKey: ['lead-propuestas', leadId] })
+      void queryClient.invalidateQueries({ queryKey: ['activity', leadId] })
+      toast.success(`Propuesta ${numeroPropuestaFmt(p.numero)} ${estado === 'aprobada' ? 'aprobada' : 'rechazada'}`)
+    } catch {
+      toast.error('Error de conexión')
+    } finally {
+      setResolviendo(null)
+    }
   }
 
   async function handleDelete() {
@@ -501,6 +529,30 @@ export function PropuestasList({ leadId, mobile }: { leadId: string; mobile?: bo
                 </span>
                 <span className="text-xs font-medium text-foreground tabular-nums">{fmt(p.total)}</span>
               </div>
+              {pendiente && esAdmin && (
+                <div className="flex items-center gap-1.5 mt-1">
+                  <button
+                    onClick={() => { void resolver(p, 'aprobada') }}
+                    disabled={resolviendo === p.id}
+                    className={cn(
+                      'inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md bg-green-600 text-white hover:bg-green-700 transition-colors disabled:opacity-50',
+                      mobile && 'min-h-[44px] flex-1 justify-center text-sm',
+                    )}
+                  >
+                    <Check size={12} /> Aprobar
+                  </button>
+                  <button
+                    onClick={() => { void resolver(p, 'rechazada') }}
+                    disabled={resolviendo === p.id}
+                    className={cn(
+                      'inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border border-border text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50',
+                      mobile && 'min-h-[44px] flex-1 justify-center text-sm',
+                    )}
+                  >
+                    <Ban size={12} /> Rechazar
+                  </button>
+                </div>
+              )}
               <div className="flex items-center gap-1 mt-1">
                 <button
                   onClick={() => descargar(p)}

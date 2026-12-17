@@ -63,7 +63,8 @@ export default function InboxView({ user }: Props) {
   const [qrOpen, setQrOpen] = useState(false)
 
   const fetchFilter = async (f: Filter): Promise<InboxItem[]> => {
-    const res = await fetch(`/api/inbox?filter=${f}`)
+    // Sin paginación en la lista: se pide el máximo que admite el API (200).
+    const res = await fetch(`/api/inbox?filter=${f}&limit=200`)
     if (!res.ok) throw new Error('Error al cargar inbox')
     const json = await res.json() as { data: InboxItem[] }
     return json.data
