@@ -61,6 +61,8 @@ export default function InboxView({ user }: Props) {
     initConvId ?? initLeadId ? 'conversation' : 'list',
   )
   const [qrOpen, setQrOpen] = useState(false)
+  // Filtro "No leídos": se combina con la pestaña activa
+  const [soloNoLeidos, setSoloNoLeidos] = useState(false)
 
   const fetchFilter = async (f: Filter): Promise<InboxItem[]> => {
     // Sin paginación en la lista: se pide el máximo que admite el API (200).
@@ -172,6 +174,12 @@ export default function InboxView({ user }: Props) {
   const panelEncabezado = nombreLead(panelNombre ?? null, panelEmpresa)
 
   const totalUnread = items.reduce((sum, i) => sum + (i.unreadCount ?? 0), 0)
+  const cantNoLeidos = items.filter((i) => i.unreadCount > 0).length
+  // La conversación abierta se mantiene en la lista aunque se marque leída
+  // al abrirla (si no, desaparecería del filtro mientras la estás viendo).
+  const visibleItems = soloNoLeidos
+    ? items.filter((i) => i.unreadCount > 0 || i.conversationId === selectedConvId)
+    : items
   const formatCount = (n: number) => (n > 99 ? '99+' : String(n))
 
   function handleCloseConversation() {
@@ -261,6 +269,20 @@ export default function InboxView({ user }: Props) {
                 {totalUnread > 99 ? '99+' : totalUnread}
               </span>
             )}
+            <button
+              onClick={() => setSoloNoLeidos((v) => !v)}
+              aria-pressed={soloNoLeidos}
+              className={cn(
+                'ml-auto flex items-center gap-1 px-2.5 py-1 text-xs rounded-full border transition-colors duration-100',
+                'min-h-[32px] md:min-h-0',
+                soloNoLeidos
+                  ? 'border-primary bg-primary text-primary-foreground font-medium'
+                  : 'border-border text-muted-foreground hover:text-foreground hover:bg-accent/50',
+              )}
+            >
+              No leídos
+              {cantNoLeidos > 0 && <span className="tabular-nums">({formatCount(cantNoLeidos)})</span>}
+            </button>
           </div>
           <div className="flex gap-1">
             {([
@@ -303,12 +325,14 @@ export default function InboxView({ user }: Props) {
             <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
               Cargando...
             </div>
-          ) : items.length === 0 ? (
+          ) : visibleItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 gap-1">
-              <p className="text-sm text-muted-foreground">No hay conversaciones.</p>
+              <p className="text-sm text-muted-foreground">
+                {soloNoLeidos ? 'No hay conversaciones sin leer.' : 'No hay conversaciones.'}
+              </p>
             </div>
           ) : (
-            items.map((item) => (
+            visibleItems.map((item) => (
               // role="button" sobre un <div> (no <button>) porque adentro hay
               // <div>/<p>: anidar bloques dentro de <button> es HTML inválido y
               // rompe la hidratación (React #418).
