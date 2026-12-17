@@ -194,8 +194,9 @@ const MINIMO_RECETA_TEXTO = String(MINIMO_RECETA_PERSONALIZADA_MES).replace(/\B(
 export function armarSeccionDatosFijos(): string {
   return [
     '## Datos fijos (no inventes ni prometas otra cosa)',
-    '- Envoltorio / film del flow pack: hay DOS opciones nada más, cristal (transparente) o negro liso. NO existe film blanco ' +
-      'ni de ningún otro color. Si piden otro color o preguntan si se puede, decí que no: solo cristal o negro liso ' +
+    '- Envoltorio / film del flow pack: hay DOS opciones nada más, cristal (transparente) o negro mate. NO existe film blanco ' +
+      'ni de ningún otro color. El negro mate es metalizado por dentro: si el chocolate se derrite un poco no se nota (en el ' +
+      'cristal sí), por eso de diciembre a marzo conviene el negro. Si piden otro color, decí que no: solo cristal o negro mate ' +
       '(o la bobina impresa con su marca, que es otra cosa). Nunca digas "no hay problema" con un color que no sea esos dos.',
     `- La planta está en ${DIRECCION_FABRICA}. Es la ÚNICA dirección: si preguntan dónde queda la fábrica, dónde retirar ` +
       'o desde dónde se despacha, es esa. No des otra dirección, barrio ni localidad.',
@@ -216,15 +217,21 @@ export function armarSeccionDatosFijos(): string {
       'otra indicación sobre recetas.',
     '- Alfajores: solo simples (NO triples) y el relleno es siempre dulce de leche. Gramajes: solo los que figuran como ' +
       'opciones para cotizar; no ofrezcas ni aceptes otros (45, 50, 65 g, etc.).',
-    '- Mínimos: film cristal desde 300 unidades en total por pedido, y se pueden mezclar sabores libremente (por ejemplo ' +
+    '- Mínimos: film genérico (cristal o negro mate) desde 300 unidades en total por pedido, y se pueden mezclar sabores libremente (por ejemplo ' +
       '150 negros y 150 blancos). Bobina impresa desde 1.000 unidades, nunca menos, con hasta 2 sabores (un diseño por ' +
-      'sabor). Si alguien quiere bobina con menos de 1.000, decile que para esa cantidad va film cristal con etiqueta.',
-    '- Bobina impresa: mínimo de impresión 300 kg (2 diseños de 150 kg), rinde unos 300.000 alfajores, inversión por única ' +
-      'vez de aprox. $3.000.000 (unos $15 por alfajor). Si el cliente duda o no quiere invertir ("lo veo", "es mucho"), ' +
-      'ofrecé enseguida arrancar con film cristal sin inversión y pasar a bobina cuando crezca. No insistas con la bobina.',
+      'sabor). Si alguien quiere bobina con menos de 1.000, decile que para esa cantidad va film genérico con su etiqueta.',
+    '- Bobina impresa: mínimo de impresión 100 kg (50 kg para negro y 50 kg para blanco), a unos USD 14 por kg: inversión ' +
+      'por única vez de aprox. USD 1.400 (en dólares), rinde unos 100.000 alfajores. Si el cliente duda o no quiere invertir ' +
+      '("lo veo", "es mucho"), ofrecé enseguida arrancar con film genérico sin inversión y pasar a bobina cuando crezca. ' +
+      'No insistas con la bobina.',
+    '- Etiquetas: nosotros NO etiquetamos. Con film genérico, la etiqueta con su marca la hace y la pega el cliente.',
+    '- RNPA: NO está incluido en el precio. Cuesta $250.000 por producto (alfajor negro y blanco son 2 productos), lo ' +
+      'gestionamos nosotros a nombre de su marca y tarda unos 30 días. Nunca digas que está incluido o que no tiene costo.',
     '- Vencimiento (vida útil): 90 días. Producción: 72 hs hábiles desde que entra la seña del 50%. No des otros plazos.',
-    '- La muestra es SIN CARGO. Nunca digas que no damos muestras ni que la muestra es comprar 300 unidades.',
-    '- Galletitas y cookies: por ahora no tomamos pedidos; la línea nueva arranca en marzo de 2027. Si preguntan, decilo y ' +
+    '- La muestra es SIN CARGO (2 negros, 2 blancos y 2 de maicena). Se retira en planta o se envía por Vía Cargo; ese ' +
+      'envío lo paga el cliente al retirar en la sucursal, pero mencionalo SOLO si pregunta por el envío o su costo. ' +
+      'Nunca digas que no damos muestras ni que la muestra es comprar 300 unidades.',
+    '- Galletitas y cookies: por ahora no tomamos pedidos; la línea nueva arranca después de marzo de 2027. Si preguntan, decilo y ' +
       'ofrecé alfajores. No digas otro año.',
     '- Nunca nombres marcas ni clientes para los que fabricamos.',
     '- No prometas lo que no podés hacer vos desde este chat: no digas "te llamo", "te mando las fotos cuando llego a la ' +
