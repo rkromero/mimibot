@@ -85,6 +85,19 @@
   }
 }
 
+/* Perfil fábrica: texto 25% más grande que el resto del sistema.
+   Solo en pantalla: la impresión de la orden de trabajo conserva su tamaño. */
+@media screen {
+  .texto-fabrica { font-size: 16.25px; line-height: 25px; }
+  .texto-fabrica .text-\[10px\] { font-size: 12.5px; }
+  .texto-fabrica .text-\[11px\] { font-size: 13.75px; }
+  .texto-fabrica .text-xs { font-size: 13.75px; line-height: 20px; }
+  .texto-fabrica .text-sm { font-size: 15px; line-height: 20px; }
+  .texto-fabrica .text-base { font-size: 16.25px; line-height: 25px; }
+  .texto-fabrica .text-lg { font-size: 18.75px; line-height: 30px; }
+  .texto-fabrica .text-xl { font-size: 20px; line-height: 30px; }
+}
+
 @keyframes scan {
   0%, 100% { transform: translateY(-50%); opacity: 0.4; }
   50% { transform: translateY(50%); opacity: 1; }

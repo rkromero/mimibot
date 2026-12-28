@@ -199,29 +199,29 @@ function ActionCell({
       <button
         onClick={() => void generarDocumento(pedido.id, 'remito')}
         disabled={anyGenerating(pedido.id)}
-        className="flex items-center justify-center h-7 w-7 shrink-0 border border-border rounded hover:bg-accent transition-colors disabled:opacity-50"
+        className="flex items-center justify-center h-9 w-9 shrink-0 border border-border rounded hover:bg-accent transition-colors disabled:opacity-50"
         title="Remito PDF"
         aria-label="Remito PDF"
       >
-        {isGenerating(pedido.id, 'remito') ? <RefreshCw size={12} className="animate-spin" /> : <FileText size={13} />}
+        {isGenerating(pedido.id, 'remito') ? <RefreshCw size={12} className="animate-spin" /> : <FileText size={17} />}
       </button>
       <button
         onClick={() => void generarDocumento(pedido.id, 'proforma')}
         disabled={anyGenerating(pedido.id)}
-        className="flex items-center justify-center h-7 w-7 shrink-0 border border-border rounded hover:bg-accent transition-colors disabled:opacity-50"
+        className="flex items-center justify-center h-9 w-9 shrink-0 border border-border rounded hover:bg-accent transition-colors disabled:opacity-50"
         title="Proforma PDF"
         aria-label="Proforma PDF"
       >
-        {isGenerating(pedido.id, 'proforma') ? <RefreshCw size={12} className="animate-spin" /> : <Download size={13} />}
+        {isGenerating(pedido.id, 'proforma') ? <RefreshCw size={12} className="animate-spin" /> : <Download size={17} />}
       </button>
       <button
         onClick={() => void generarDocumento(pedido.id, 'etiqueta')}
         disabled={anyGenerating(pedido.id)}
-        className="flex items-center justify-center h-7 w-7 shrink-0 border border-border rounded hover:bg-accent transition-colors disabled:opacity-50"
+        className="flex items-center justify-center h-9 w-9 shrink-0 border border-border rounded hover:bg-accent transition-colors disabled:opacity-50"
         title="Etiqueta PDF"
         aria-label="Etiqueta PDF"
       >
-        {isGenerating(pedido.id, 'etiqueta') ? <RefreshCw size={12} className="animate-spin" /> : <Tag size={13} />}
+        {isGenerating(pedido.id, 'etiqueta') ? <RefreshCw size={12} className="animate-spin" /> : <Tag size={17} />}
       </button>
 
       {pedido.estado === 'listo_para_repartir' ? (
@@ -397,7 +397,7 @@ export default function FabricaConfirmadosView() {
       ) : (
         <>
           {/* Desktop: tabla */}
-          <div className="hidden lg:block overflow-x-auto rounded-lg border border-border">
+          <div className="hidden xl:block overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-card border-b border-border">
                 <tr>
@@ -411,15 +411,13 @@ export default function FabricaConfirmadosView() {
                       aria-label="Seleccionar todos"
                     />
                   </th>
-                  <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-28">Nº Pedido</th>
+                  <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-28">Pedido</th>
                   <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Cliente</th>
-                  <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-28">Fecha</th>
                   <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Productos</th>
                   <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-24">Marca</th>
                   <th className="px-3 py-2.5 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider w-28">Total</th>
-                  <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-32">Entrega</th>
-                  <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-32">Estado</th>
-                  <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">Acciones</th>
+                  <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-32">Entrega / Estado</th>
+                  <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap sticky right-0 bg-card border-l border-border">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -444,16 +442,14 @@ export default function FabricaConfirmadosView() {
                       <span className="font-mono text-xs bg-muted text-muted-foreground px-1.5 py-0.5 rounded">
                         #{pedido.id.slice(-8).toUpperCase()}
                       </span>
+                      <span className="block mt-1 text-muted-foreground">{formatFechaInstanteAR(pedido.fecha)}</span>
                     </td>
-                    <td className="px-3 py-3 font-medium text-foreground whitespace-nowrap">
+                    <td className="px-3 py-3 font-medium text-foreground min-w-[150px]">
                       {pedido.cliente ? nombrePrincipal(pedido.cliente) : ''}
                       <MuestraBadge tipo={pedido.tipo} className="ml-2" />
                       {pedido.cliente && nombreSecundario(pedido.cliente) && (
                         <span className="block text-xs font-normal text-muted-foreground">{nombreSecundario(pedido.cliente)}</span>
                       )}
-                    </td>
-                    <td className="px-3 py-3 text-muted-foreground whitespace-nowrap">
-                      {formatFechaInstanteAR(pedido.fecha)}
                     </td>
                     <td className="px-3 py-3 text-muted-foreground max-w-[220px] truncate" title={pedido.items.map(i => `${i.producto.nombre} (${i.producto.marca?.nombre ?? 'Sin marca'}) ×${i.cantidad}`).join(', ')}>
                       {pedido.envase && <span className="block text-xs font-semibold text-foreground">Envase {envaseLabel(pedido.envase)}</span>}
@@ -472,13 +468,11 @@ export default function FabricaConfirmadosView() {
                     <td className="px-3 py-3 text-right font-semibold tabular-nums whitespace-nowrap">
                       {formatMoney(pedido.total)}
                     </td>
-                    <td className="px-3 py-3 text-muted-foreground whitespace-nowrap max-w-[140px] truncate" title={entregaLabel(pedido)}>
-                      {entregaLabel(pedido)}
-                    </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-3 text-muted-foreground">
+                      <span className="block mb-1 max-w-[170px] break-words">{entregaLabel(pedido)}</span>
                       <EstadoBadge estado={pedido.estado} esReparto={pedido.esReparto} metodoEntrega={pedido.metodoEntrega} />
                     </td>
-                    <td className="px-3 py-3 whitespace-nowrap">
+                    <td className="px-3 py-3 whitespace-nowrap sticky right-0 bg-card border-l border-border">
                       <ActionCell pedido={pedido} {...actionProps} />
                     </td>
                   </tr>
@@ -488,7 +482,7 @@ export default function FabricaConfirmadosView() {
           </div>
 
           {/* Mobile / tablet: tarjetas */}
-          <div className="lg:hidden space-y-4">
+          <div className="xl:hidden space-y-4">
             {pedidos.map((pedido) => {
               const isExpreso = pedido.metodoEntrega === 'expreso'
               const isCamioneta = pedido.esReparto
@@ -578,12 +572,12 @@ export default function FabricaConfirmadosView() {
                       {pedido.items.map((item) => (
                         <div key={item.id} className="flex items-center justify-between text-sm">
                           <span className="flex items-center gap-1.5 min-w-0">
-                            <span className="text-foreground truncate">{item.producto.nombre}</span>
+                            <span className="text-foreground break-words min-w-0">{item.producto.nombre}</span>
                             <MarcaTag nombre={item.producto.marca?.nombre ?? 'Sin marca'} />
                           </span>
                           <div className="flex items-center gap-4 shrink-0 ml-4">
                             <span className="font-medium text-foreground">×{item.cantidad}</span>
-                            <span className="tabular-nums text-muted-foreground w-20 text-right">
+                            <span className="tabular-nums text-muted-foreground min-w-24 whitespace-nowrap text-right">
                               {formatMoney(item.subtotal)}
                             </span>
                           </div>
@@ -599,7 +593,7 @@ export default function FabricaConfirmadosView() {
 
                   {/* Actions */}
                   <div className="px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         onClick={() => void generarDocumento(pedido.id, 'remito')}
                         disabled={anyGenerating(pedido.id)}
@@ -635,7 +629,7 @@ export default function FabricaConfirmadosView() {
                       </span>
                     ) : needsListo ? (
                       confirmListoId === pedido.id ? (
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs text-muted-foreground">
                             {confirmQuestion}
                           </span>

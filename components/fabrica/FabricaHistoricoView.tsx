@@ -169,18 +169,16 @@ export default function FabricaHistoricoView() {
       ) : (
         <>
           {/* Desktop: tabla */}
-          <div className="hidden md:block overflow-x-auto rounded-lg border border-border">
+          <div className="hidden xl:block overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-card border-b border-border">
                 <tr>
-                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-28">Nº Pedido</th>
-                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Cliente</th>
-                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-28">Fecha</th>
-                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Productos</th>
-                  <th className="px-4 py-2.5 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider w-28">Total</th>
-                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-36">Entrega</th>
-                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-28">Estado</th>
-                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Acciones</th>
+                  <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-28">Pedido</th>
+                  <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Cliente</th>
+                  <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Productos</th>
+                  <th className="px-3 py-2.5 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider w-28">Total</th>
+                  <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider w-36">Entrega / Estado</th>
+                  <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider sticky right-0 bg-card border-l border-border">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -188,31 +186,27 @@ export default function FabricaHistoricoView() {
                   const badge = estadoBadge[pedido.estado]
                   return (
                     <tr key={pedido.id} className="hover:bg-accent/40 transition-colors">
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-3 py-3 whitespace-nowrap">
                         <span className="font-mono text-xs bg-muted text-muted-foreground px-1.5 py-0.5 rounded">
                           #{pedido.id.slice(-8).toUpperCase()}
                         </span>
+                      <span className="block mt-1 text-muted-foreground">{formatFechaInstanteAR(pedido.fecha)}</span>
                       </td>
-                      <td className="px-4 py-3 font-medium text-foreground whitespace-nowrap">
+                      <td className="px-3 py-3 font-medium text-foreground min-w-[150px]">
                         {pedido.cliente ? nombrePrincipal(pedido.cliente) : ''}
                         <MuestraBadge tipo={pedido.tipo} className="ml-2" />
                         {pedido.cliente && nombreSecundario(pedido.cliente) && (
                           <span className="block text-xs font-normal text-muted-foreground">{nombreSecundario(pedido.cliente)}</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                        {formatFechaInstanteAR(pedido.fecha)}
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground max-w-[220px] truncate" title={pedido.items.map(i => `${i.producto.nombre} ×${i.cantidad}`).join(', ')}>
+                      <td className="px-3 py-3 text-muted-foreground max-w-[220px] truncate" title={pedido.items.map(i => `${i.producto.nombre} ×${i.cantidad}`).join(', ')}>
                         {productosResumen(pedido.items)}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap">
+                      <td className="px-3 py-3 text-right font-semibold tabular-nums whitespace-nowrap">
                         {formatMoney(pedido.total)}
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap max-w-[140px] truncate" title={entregaLabel(pedido)}>
-                        {entregaLabel(pedido)}
-                      </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3 text-muted-foreground">
+                        <span className="block mb-1 max-w-[170px] break-words">{entregaLabel(pedido)}</span>
                         <div className="flex flex-col gap-1">
                           {badge && (
                             <span className={cn('text-xs font-medium px-2 py-0.5 rounded-full', badge.cls)}>
@@ -222,7 +216,7 @@ export default function FabricaHistoricoView() {
                           <MetodoBadge metodoEntrega={pedido.metodoEntrega} />
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3 sticky right-0 bg-card border-l border-border">
                         <div className="flex items-center gap-1.5">
                           <button
                             onClick={() => void generarDocumento(pedido.id, 'remito')}
@@ -261,7 +255,7 @@ export default function FabricaHistoricoView() {
           </div>
 
           {/* Mobile: tarjetas expandibles */}
-          <div className="md:hidden space-y-2">
+          <div className="xl:hidden space-y-2">
             {pedidos.map((pedido) => {
               const badge = estadoBadge[pedido.estado]
               const isExpanded = expanded === pedido.id
@@ -343,7 +337,7 @@ export default function FabricaHistoricoView() {
                               <span className="text-foreground">{item.producto.nombre}</span>
                               <div className="flex items-center gap-4 shrink-0 ml-4">
                                 <span className="font-medium text-foreground">×{item.cantidad}</span>
-                                <span className="tabular-nums text-muted-foreground w-20 text-right">
+                                <span className="tabular-nums text-muted-foreground min-w-24 whitespace-nowrap text-right">
                                   {formatMoney(item.subtotal)}
                                 </span>
                               </div>
@@ -358,7 +352,7 @@ export default function FabricaHistoricoView() {
                       </div>
 
                       {/* Document buttons */}
-                      <div className="px-4 py-3 flex items-center gap-2">
+                      <div className="px-4 py-3 flex flex-wrap items-center gap-2">
                         <button
                           onClick={() => void generarDocumento(pedido.id, 'remito')}
                           disabled={anyGenerating(pedido.id)}

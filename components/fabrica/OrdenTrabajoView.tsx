@@ -77,7 +77,7 @@ export default function OrdenTrabajoView() {
       <style dangerouslySetInnerHTML={{ __html: PRINT_STYLES }} />
 
       <div id="orden-trabajo-print" className="p-4 md:p-6 max-w-4xl mx-auto">
-        <div className="flex items-start justify-between gap-4 mb-4">
+        <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
           <div>
             <h1 className="text-xl font-bold text-foreground">Orden de trabajo</h1>
             <p className="text-sm text-muted-foreground">
@@ -87,7 +87,7 @@ export default function OrdenTrabajoView() {
               {totalPedidos === 1 ? 'pedido confirmado' : 'pedidos confirmados'}
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => void refetch()}
               className="flex items-center gap-1.5 px-3 py-1.5 border border-border rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
