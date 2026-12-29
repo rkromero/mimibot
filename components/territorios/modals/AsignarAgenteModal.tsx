@@ -77,7 +77,7 @@ export default function AsignarAgenteModal({ territorioId, onClose, onDone }: Pr
               }`}
             >
               <span
-                className="w-7 h-7 rounded-full flex items-center justify-center text-white text-[10px] font-semibold shrink-0"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-white text-[11.5px] font-semibold shrink-0"
                 style={{ backgroundColor: u.avatarColor }}
               >
                 {(u.name ?? u.email).slice(0, 2).toUpperCase()}

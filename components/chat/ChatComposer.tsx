@@ -378,7 +378,7 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
 
               {plantillaElegida && (
                 <div className="rounded-md border border-border bg-accent/30 px-3 py-2">
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">
+                  <p className="text-[12.65px] uppercase tracking-wide text-muted-foreground mb-1">
                     Vista previa · {plantillaElegida.name}
                   </p>
                   <p className="text-sm text-foreground whitespace-pre-wrap">{plantillaElegida.preview}</p>

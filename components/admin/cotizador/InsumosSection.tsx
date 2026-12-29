@@ -185,7 +185,7 @@ export default function InsumosSection() {
                   <td className="py-2 pr-3 text-right tabular-nums text-foreground">{fmtPrecio(i.precio)}</td>
                   <td className="py-2 pr-3">
                     <span className={cn(
-                      'inline-flex px-1.5 py-0.5 rounded-full text-[11px] font-medium',
+                      'inline-flex px-1.5 py-0.5 rounded-full text-[12.65px] font-medium',
                       i.activo
                         ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
                         : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400',

@@ -31,9 +31,9 @@ export default function PipelineFilters({ user, filters, onChange }: Props) {
     filters.agentId || filters.tagId || filters.source || filters.search || filters.recordatorio || filters.muestra
 
   return (
-    <div className="flex items-center gap-2 px-4 h-11 border-b border-border bg-background shrink-0">
+    <div className="flex flex-wrap items-center gap-2 px-4 py-1.5 min-h-11 bg-background">
       {/* Búsqueda por texto */}
-      <div className="relative flex-1 max-w-xs">
+      <div className="relative flex-1 min-w-[180px] max-w-xs">
         <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <input
           type="text"

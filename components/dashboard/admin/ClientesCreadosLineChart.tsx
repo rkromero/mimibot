@@ -69,7 +69,7 @@ export default function ClientesCreadosLineChart({ data, granularidad, rangoLabe
             return (
               <g key={tick}>
                 <line x1={PADDING_LEFT} y1={y} x2={VIEWBOX_W - PADDING_RIGHT} y2={y} stroke="#e5e7eb" strokeWidth="1" />
-                <text x={PADDING_LEFT - 4} y={y + 4} textAnchor="end" fontSize="9" fill="#9ca3af">
+                <text x={PADDING_LEFT - 4} y={y + 4} textAnchor="end" fontSize="10.35" fill="#9ca3af">
                   {tick}
                 </text>
               </g>
@@ -123,7 +123,7 @@ export default function ClientesCreadosLineChart({ data, granularidad, rangoLabe
                   }}
                 />
                 {showLabel(i) && (
-                  <text x={cx} y={bottomY + 14} textAnchor="middle" fontSize="9" fill="#9ca3af">
+                  <text x={cx} y={bottomY + 14} textAnchor="middle" fontSize="10.35" fill="#9ca3af">
                     {d.label}
                   </text>
                 )}

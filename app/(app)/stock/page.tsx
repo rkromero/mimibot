@@ -340,7 +340,7 @@ export default function StockPage() {
                             {format(new Date(m.createdAt), 'dd/MM/yy HH:mm')}
                           </td>
                           <td className="py-1.5 px-2">
-                            <span className={cn('px-1.5 py-0.5 rounded text-[10px] font-medium', tipoInfo.color)}>
+                            <span className={cn('px-1.5 py-0.5 rounded text-[11.5px] font-medium', tipoInfo.color)}>
                               {tipoInfo.label}
                             </span>
                           </td>

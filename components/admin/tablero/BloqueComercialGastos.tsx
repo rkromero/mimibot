@@ -9,8 +9,8 @@ function Paso({ label, valor, detalle }: { label: string; valor: number; detalle
   return (
     <div className="bg-muted/40 rounded-lg p-3 text-center">
       <p className="text-2xl font-bold tabular-nums">{valor}</p>
-      <p className="text-[11px] text-muted-foreground leading-tight">{label}</p>
-      {detalle && <p className="text-[10px] text-muted-foreground mt-0.5">{detalle}</p>}
+      <p className="text-[12.65px] text-muted-foreground leading-tight">{label}</p>
+      {detalle && <p className="text-[11.5px] text-muted-foreground mt-0.5">{detalle}</p>}
     </div>
   )
 }
@@ -46,7 +46,7 @@ export default function BloqueComercialGastos({ data }: { data: TableroData }) {
         </div>
         {e.motivosPerdida.length > 0 && (
           <div className="mt-3 border-t border-border pt-2">
-            <p className="text-[11px] text-muted-foreground mb-1">Por qué se pierden</p>
+            <p className="text-[12.65px] text-muted-foreground mb-1">Por qué se pierden</p>
             <ul className="space-y-1 text-sm">
               {e.motivosPerdida.map((m) => (
                 <li key={m.motivo} className="flex items-center justify-between gap-2">
@@ -74,7 +74,7 @@ export default function BloqueComercialGastos({ data }: { data: TableroData }) {
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-[11px] text-muted-foreground">
+              <tr className="text-[12.65px] text-muted-foreground">
                 <th className="text-left font-medium pb-1">Categoría</th>
                 <th className="text-right font-medium pb-1">Mes</th>
                 <th className="text-right font-medium pb-1">vs anterior</th>
@@ -87,13 +87,13 @@ export default function BloqueComercialGastos({ data }: { data: TableroData }) {
                   <tr key={g.categoria} className="border-t border-border/60">
                     <td className="py-1.5">
                       {g.categoria}
-                      <span className={cn('ml-1.5 text-[10px] px-1 py-0.5 rounded', g.tipo === 'costo_directo' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}>
+                      <span className={cn('ml-1.5 text-[11.5px] px-1 py-0.5 rounded', g.tipo === 'costo_directo' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}>
                         {g.tipo === 'costo_directo' ? 'directo' : 'operativo'}
                       </span>
                     </td>
                     <td className="py-1.5 text-right tabular-nums">
                       {money(g.total)}
-                      {totalGastos > 0 && <span className="ml-1 text-[11px] text-muted-foreground">{pct(g.total / totalGastos, 0)}</span>}
+                      {totalGastos > 0 && <span className="ml-1 text-[12.65px] text-muted-foreground">{pct(g.total / totalGastos, 0)}</span>}
                     </td>
                     <td className={cn('py-1.5 text-right tabular-nums text-xs', d?.startsWith('+') ? 'text-destructive' : 'text-muted-foreground')}>{d ?? '—'}</td>
                   </tr>

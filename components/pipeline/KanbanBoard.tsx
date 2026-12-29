@@ -262,9 +262,9 @@ export default function KanbanBoard({ stages, user }: Props) {
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      <div className="flex items-center justify-between pr-4 border-b border-border">
+      <div className="flex flex-wrap items-center justify-between border-b border-border">
         <PipelineFilters user={user} filters={filters} onChange={setFilters} />
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0 px-4 py-1.5 ml-auto">
           <div className="flex items-center rounded-md border border-border overflow-hidden">
             <button
               onClick={() => setView('board')}

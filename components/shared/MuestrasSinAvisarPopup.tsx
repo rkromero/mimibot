@@ -154,7 +154,7 @@ export default function MuestrasSinAvisarPopup({ user }: { user: Session['user']
                       <span className="text-sm font-medium text-foreground truncate">{m.nombre}</span>
                       <span
                         className={cn(
-                          'shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium',
+                          'shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12.65px] font-medium',
                           'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
                         )}
                       >
@@ -163,7 +163,7 @@ export default function MuestrasSinAvisarPopup({ user }: { user: Session['user']
                       </span>
                       {!m.conFoto && (
                         <span
-                          className="shrink-0 inline-flex items-center gap-1 text-[11px] text-muted-foreground"
+                          className="shrink-0 inline-flex items-center gap-1 text-[12.65px] text-muted-foreground"
                           title="El pedido no tiene la foto de la guía: no hay nada para adjuntar"
                         >
                           <ImageOff size={11} />

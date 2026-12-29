@@ -16,14 +16,17 @@ const config: Config = {
         mono: ['ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       fontSize: {
-        // UI density: 13-14px como base
-        xs: ['11px', { lineHeight: '16px' }],
-        sm: ['12px', { lineHeight: '16px' }],
-        base: ['13px', { lineHeight: '20px' }],
-        md: ['14px', { lineHeight: '20px' }],
-        lg: ['15px', { lineHeight: '24px' }],
-        xl: ['16px', { lineHeight: '24px' }],
-        '2xl': ['18px', { lineHeight: '28px' }],
+        // Escala base (11 a 18px) agrandada un 15%
+        xs: ['12.65px', { lineHeight: '18.4px' }],
+        sm: ['13.8px', { lineHeight: '18.4px' }],
+        base: ['14.95px', { lineHeight: '23px' }],
+        md: ['16.1px', { lineHeight: '23px' }],
+        lg: ['17.25px', { lineHeight: '27.6px' }],
+        xl: ['18.4px', { lineHeight: '27.6px' }],
+        '2xl': ['20.7px', { lineHeight: '32.2px' }],
+        '3xl': ['34.5px', { lineHeight: '41.4px' }],
+        '5xl': ['55.2px', { lineHeight: '55.2px' }],
+        '6xl': ['69px', { lineHeight: '69px' }],
       },
       colors: {
         // Paleta: zinc para neutros, azul oscuro como acento

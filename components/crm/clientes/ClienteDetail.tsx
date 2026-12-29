@@ -491,8 +491,8 @@ export default function ClienteDetail({ id }: Props) {
               className={inputClass}
             />
           ) : (
-            <div className="flex items-center gap-2">
-              <p className={cn(readValueClass, 'flex-1')}>{getField('direccion') || '—'}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className={cn(readValueClass, 'flex-1 min-w-[140px]')}>{getField('direccion') || '—'}</p>
               {getField('direccion') && (
                 <a
                   href={`https://maps.google.com/?q=${encodeURIComponent(getField('direccion') ?? '')}`}
@@ -936,7 +936,7 @@ export default function ClienteDetail({ id }: Props) {
                   )}
                 >
                   <span className={cn(
-                    'text-[11px] uppercase tracking-wide font-medium',
+                    'text-[12.65px] uppercase tracking-wide font-medium',
                     hasSaldo ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground',
                   )}>
                     {hasSaldo ? (
@@ -954,14 +954,14 @@ export default function ClienteDetail({ id }: Props) {
                   </span>
                 </button>
                 <div className="flex flex-col items-start justify-center gap-0.5 rounded-xl p-3 bg-card border border-border">
-                  <span className="text-[11px] uppercase tracking-wide font-medium text-muted-foreground">
+                  <span className="text-[12.65px] uppercase tracking-wide font-medium text-muted-foreground">
                     Último pedido
                   </span>
                   <span className="text-xl font-bold leading-none mt-0.5 text-foreground">
                     {ultima ? formatRelativeDate(ultima) : '—'}
                   </span>
                   {count > 0 && (
-                    <span className="text-[11px] text-muted-foreground mt-0.5">{count} pedido{count === 1 ? '' : 's'}</span>
+                    <span className="text-[12.65px] text-muted-foreground mt-0.5">{count} pedido{count === 1 ? '' : 's'}</span>
                   )}
                 </div>
               </div>

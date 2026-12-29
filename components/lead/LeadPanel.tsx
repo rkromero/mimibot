@@ -439,14 +439,14 @@ export default function LeadPanel({
 
           {/* Badge cliente */}
           <div className="px-4 pt-3 pb-1">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-[11px] font-medium">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-[12.65px] font-medium">
               Cliente
             </span>
           </div>
 
           {/* Datos de contacto */}
           <div className="px-4 py-3 border-b border-border">
-            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-2">Contacto</p>
+            <p className="text-[12.65px] font-medium text-muted-foreground uppercase tracking-wide mb-2">Contacto</p>
             <div className="flex flex-col gap-1.5">
               <Row icon={<Phone size={12} />} value={cliente?.telefono ?? contactPhone} />
               <Row icon={<Mail size={12} />} value={cliente?.email} />
@@ -460,7 +460,7 @@ export default function LeadPanel({
 
           {/* Saldo */}
           <div className="px-4 py-3 border-b border-border">
-            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-2">Saldo pendiente</p>
+            <p className="text-[12.65px] font-medium text-muted-foreground uppercase tracking-wide mb-2">Saldo pendiente</p>
             <span
               className={cn(
                 'text-base font-semibold',
@@ -473,7 +473,7 @@ export default function LeadPanel({
 
           {/* Últimos pedidos */}
           <div className="px-4 py-3 flex-1">
-            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-2">
+            <p className="text-[12.65px] font-medium text-muted-foreground uppercase tracking-wide mb-2">
               Últimos pedidos
             </p>
             {ultimosPedidos.length === 0 ? (
@@ -491,10 +491,10 @@ export default function LeadPanel({
                       <span className="text-xs font-medium text-foreground">{fmt(p.total)}</span>
                     </div>
                     <div className="flex items-center gap-1 flex-wrap">
-                      <span className={cn('text-[10px] px-1.5 py-0.5 rounded-full font-medium', ESTADO_COLOR[p.estado] ?? 'bg-zinc-100 text-zinc-600')}>
+                      <span className={cn('text-[11.5px] px-1.5 py-0.5 rounded-full font-medium', ESTADO_COLOR[p.estado] ?? 'bg-zinc-100 text-zinc-600')}>
                         {ESTADO_LABEL[p.estado] ?? p.estado}
                       </span>
-                      <span className={cn('text-[10px] px-1.5 py-0.5 rounded-full font-medium', PAGO_COLOR[p.estadoPago] ?? 'bg-zinc-100 text-zinc-600')}>
+                      <span className={cn('text-[11.5px] px-1.5 py-0.5 rounded-full font-medium', PAGO_COLOR[p.estadoPago] ?? 'bg-zinc-100 text-zinc-600')}>
                         {PAGO_LABEL[p.estadoPago] ?? p.estadoPago}
                       </span>
                     </div>
@@ -861,7 +861,7 @@ function MuestraCda({
       {pedido && (
         <span
           className={cn(
-            'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium',
+            'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12.65px] font-medium',
             ESTADO_COLOR[pedido.estado] ?? 'bg-muted text-muted-foreground',
           )}
           title={

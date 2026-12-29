@@ -71,7 +71,7 @@ export default function ComandoRespuestas({
                 )}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary shrink-0">
+                  <span className="text-[12.65px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary shrink-0">
                     /{r.atajo}
                   </span>
                   <span className="text-sm font-medium text-foreground truncate">{r.titulo}</span>
@@ -84,7 +84,7 @@ export default function ComandoRespuestas({
           })}
         </div>
       )}
-      <div className="px-3 py-1.5 border-t border-border bg-muted/40 text-[10px] text-muted-foreground">
+      <div className="px-3 py-1.5 border-t border-border bg-muted/40 text-[11.5px] text-muted-foreground">
         ↑↓ elegir · Enter insertar · Esc cerrar
       </div>
     </div>

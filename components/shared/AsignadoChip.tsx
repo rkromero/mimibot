@@ -18,7 +18,7 @@ export default function AsignadoChip({ nombre, color, className }: Props) {
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium shrink-0',
+          'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11.5px] font-medium shrink-0',
           'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
           className,
         )}
@@ -32,7 +32,7 @@ export default function AsignadoChip({ nombre, color, className }: Props) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium shrink-0 max-w-[120px]',
+        'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11.5px] font-medium shrink-0 max-w-[120px]',
         'bg-muted text-foreground',
         className,
       )}

@@ -126,7 +126,7 @@ export default function TerritorioDetailView({ id, role }: { id: string; role: s
               <h1 className="text-lg font-semibold text-foreground flex items-center gap-2">
                 {territorio.nombre}
                 {territorio.esLegacy && (
-                  <span className="text-[10px] px-1.5 py-0.5 bg-muted text-muted-foreground rounded font-medium">
+                  <span className="text-[11.5px] px-1.5 py-0.5 bg-muted text-muted-foreground rounded font-medium">
                     Legacy
                   </span>
                 )}

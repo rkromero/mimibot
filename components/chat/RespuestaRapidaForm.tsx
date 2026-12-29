@@ -107,7 +107,7 @@ export default function RespuestaRapidaForm({ inicial, onClose, onSaved }: Props
                 className={cn(inputCls, 'font-mono')}
               />
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1">
+            <p className="text-[12.65px] text-muted-foreground mt-1">
               En el chat escribís <span className="font-mono">/{atajoNormalizado || 'hola'}</span> para usarla.
               Solo letras, números y guiones.
             </p>
@@ -144,14 +144,14 @@ export default function RespuestaRapidaForm({ inicial, onClose, onSaved }: Props
               className={cn(inputCls, 'resize-y min-h-[110px]')}
             />
             <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-              <span className="text-[11px] text-muted-foreground">Variables:</span>
+              <span className="text-[12.65px] text-muted-foreground">Variables:</span>
               {VARIABLES_RESPUESTA.map((v) => (
                 <button
                   key={v.token}
                   type="button"
                   onClick={() => insertarVariable(v.token)}
                   title={v.descripcion}
-                  className="text-[11px] font-mono px-1.5 py-0.5 rounded border border-border bg-accent/40 hover:bg-accent text-foreground transition-colors"
+                  className="text-[12.65px] font-mono px-1.5 py-0.5 rounded border border-border bg-accent/40 hover:bg-accent text-foreground transition-colors"
                 >
                   {v.token}
                 </button>

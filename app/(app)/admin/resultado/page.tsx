@@ -135,7 +135,7 @@ export default function ResultadoPage() {
                     )}>
                       {formatMoney(f.valor)}
                     </span>
-                    {f.delta && <span className="block text-[11px] text-muted-foreground/70">{f.delta}</span>}
+                    {f.delta && <span className="block text-[12.65px] text-muted-foreground/70">{f.delta}</span>}
                   </div>
                 </div>
               ))}

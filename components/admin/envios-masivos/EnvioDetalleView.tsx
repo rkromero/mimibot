@@ -90,7 +90,7 @@ export default function EnvioDetalleView({ id }: { id: string }) {
             <Link href="/admin/envios-masivos" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1"><ArrowLeft size={12} /> Envíos masivos</Link>
             <h1 className="text-xl font-semibold text-foreground mt-1 flex items-center gap-2 flex-wrap">
               {data.nombre}
-              <span className={cn('px-2 py-0.5 rounded-full text-[11px] font-medium', ESTADO_ENVIO[data.estado].clase)}>{ESTADO_ENVIO[data.estado].label}</span>
+              <span className={cn('px-2 py-0.5 rounded-full text-[12.65px] font-medium', ESTADO_ENVIO[data.estado].clase)}>{ESTADO_ENVIO[data.estado].label}</span>
             </h1>
             <p className="text-xs text-muted-foreground mt-0.5">
               Plantilla <span className="font-mono">{data.templateName}</span> · {data.estado === 'programado' ? 'sale' : 'programado para'} {formatFechaHoraAR(data.programadoAt)}
@@ -108,14 +108,14 @@ export default function EnvioDetalleView({ id }: { id: string }) {
         <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
           {cifras.map((c) => (
             <div key={c.label} className="bg-card border border-border rounded-lg p-3">
-              <p className="text-[11px] text-muted-foreground">{c.label}</p>
+              <p className="text-[12.65px] text-muted-foreground">{c.label}</p>
               <p className="text-xl font-bold tabular-nums">{c.valor}</p>
             </div>
           ))}
         </div>
 
         <div className="bg-muted/40 border border-border rounded-lg p-4">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Texto de la plantilla</p>
+          <p className="text-[12.65px] uppercase tracking-wide text-muted-foreground mb-1">Texto de la plantilla</p>
           <p className="text-sm whitespace-pre-wrap">{data.templateBody}</p>
         </div>
 
@@ -139,7 +139,7 @@ export default function EnvioDetalleView({ id }: { id: string }) {
                       {d.motivo && <span className="text-amber-700 dark:text-amber-300"> · {d.motivo}</span>}
                     </p>
                   </div>
-                  {d.respondio && <span className="inline-flex items-center gap-1 text-[11px] text-green-700 dark:text-green-300 shrink-0"><MessageSquareReply size={12} /> respondió</span>}
+                  {d.respondio && <span className="inline-flex items-center gap-1 text-[12.65px] text-green-700 dark:text-green-300 shrink-0"><MessageSquareReply size={12} /> respondió</span>}
                   <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground shrink-0 tabular-nums">
                     {d.estado === 'pendiente' && <Clock size={12} />}
                     {ESTADO_DEST[d.estado]}

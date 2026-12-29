@@ -54,7 +54,7 @@ export default function ColumnaCerradaStat({ tipo }: Props) {
           </span>
           <span className="text-xs text-muted-foreground">{label}</span>
           {tipo === 'perdido' && (data?.perdidosPorMotivo?.length ?? 0) > 0 && (
-            <ul className="mt-1 w-full max-w-[13rem] space-y-0.5 text-[11px] text-muted-foreground">
+            <ul className="mt-1 w-full max-w-[13rem] space-y-0.5 text-[12.65px] text-muted-foreground">
               {data!.perdidosPorMotivo!.map((m) => (
                 <li key={m.motivo ?? 'sin'} className="flex justify-between gap-2">
                   <span className="truncate">{labelMotivoPerdida(m.motivo)}</span>

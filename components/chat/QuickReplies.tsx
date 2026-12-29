@@ -74,7 +74,7 @@ export default function QuickReplies({ open, onClose, onSelect, variables = {} }
                 className="w-full text-left p-4 border-b border-border active:bg-accent transition-colors min-h-[56px]"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary shrink-0">
+                  <span className="text-[12.65px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary shrink-0">
                     /{r.atajo}
                   </span>
                   <p className="text-sm font-medium text-foreground truncate">{r.titulo}</p>

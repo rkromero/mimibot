@@ -62,7 +62,7 @@ export default function NotificacionesBell({ className }: { className?: string }
       >
         <Bell size={16} />
         {unread > 0 && (
-          <span className="absolute -top-1 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold leading-4 text-center">
+          <span className="absolute -top-1 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-primary text-primary-foreground text-[11.5px] font-semibold leading-4 text-center">
             {unread > 99 ? '99+' : unread}
           </span>
         )}
@@ -135,17 +135,17 @@ function Panel({ onCerrar }: { onCerrar: () => void }) {
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-sm font-semibold truncate">{nombreLead(c.nombre, c.empresa).principal}</span>
                   {c.lastMessageAt && (
-                    <span className="text-[11px] text-muted-foreground shrink-0">{relativeTime(c.lastMessageAt)}</span>
+                    <span className="text-[12.65px] text-muted-foreground shrink-0">{relativeTime(c.lastMessageAt)}</span>
                   )}
                 </div>
                 {nombreLead(c.nombre, c.empresa).secundario && (
-                  <p className="text-[11px] text-muted-foreground truncate">{nombreLead(c.nombre, c.empresa).secundario}</p>
+                  <p className="text-[12.65px] text-muted-foreground truncate">{nombreLead(c.nombre, c.empresa).secundario}</p>
                 )}
                 <p className="text-xs text-muted-foreground truncate mt-0.5">
                   {previewMensaje(c.lastMessageType ?? 'text', c.lastMessageBody)}
                 </p>
               </div>
-              <span className="mt-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold leading-[18px] text-center shrink-0">
+              <span className="mt-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-primary-foreground text-[11.5px] font-semibold leading-[18px] text-center shrink-0">
                 {c.unreadCount}
               </span>
             </button>
@@ -206,7 +206,7 @@ function PieConfiguracion() {
               </button>
             )}
           </div>
-          <p className="text-[11px] text-muted-foreground leading-snug mt-0.5">
+          <p className="text-[12.65px] text-muted-foreground leading-snug mt-0.5">
             {push.error ?? TEXTO_ESTADO[push.estado]}
           </p>
         </div>
@@ -240,7 +240,7 @@ function PieConfiguracion() {
       </button>
 
       {activo && (
-        <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <p className="flex items-center gap-1.5 text-[12.65px] text-muted-foreground">
           <BellRing size={11} /> Tocá una notificación para ir directo a la conversación.
         </p>
       )}

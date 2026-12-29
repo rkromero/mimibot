@@ -26,21 +26,21 @@ export default function BloqueCaja({ data }: { data: TableroData }) {
         </div>
         <div className="grid grid-cols-3 gap-2 mb-3">
           <div>
-            <p className="text-[11px] text-muted-foreground">Cobrado</p>
+            <p className="text-[12.65px] text-muted-foreground">Cobrado</p>
             <p className="text-lg font-bold tabular-nums text-green-600">{money(caja.cobrado)}</p>
           </div>
           <div>
-            <p className="text-[11px] text-muted-foreground">Pagado (gastos)</p>
+            <p className="text-[12.65px] text-muted-foreground">Pagado (gastos)</p>
             <p className="text-lg font-bold tabular-nums text-destructive">{money(caja.pagado)}</p>
           </div>
           <div>
-            <p className="text-[11px] text-muted-foreground">Flujo neto</p>
+            <p className="text-[12.65px] text-muted-foreground">Flujo neto</p>
             <p className={cn('text-lg font-bold tabular-nums', flujo >= 0 ? 'text-green-600' : 'text-destructive')}>{money(flujo)}</p>
           </div>
         </div>
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-[11px] text-muted-foreground">
+            <tr className="text-[12.65px] text-muted-foreground">
               <th className="text-left font-medium pb-1">Método</th>
               <th className="text-right font-medium pb-1">Cobrado</th>
               <th className="text-right font-medium pb-1">Pagado</th>
@@ -92,14 +92,14 @@ export default function BloqueCaja({ data }: { data: TableroData }) {
 
         {deuda.top.length > 0 && (
           <div className="mt-3 border-t border-border pt-2">
-            <p className="text-[11px] text-muted-foreground mb-1">Mayores deudores</p>
+            <p className="text-[12.65px] text-muted-foreground mb-1">Mayores deudores</p>
             <ul className="space-y-1 text-sm">
               {deuda.top.slice(0, 6).map((d) => (
                 <li key={d.clienteId} className="flex items-center justify-between gap-2">
                   <Link href={`/crm/clientes/${d.clienteId}`} className="truncate hover:underline">{d.nombre}</Link>
                   <span className="shrink-0 tabular-nums">
                     {money(d.saldo)}
-                    <span className={cn('ml-1.5 text-[11px]', d.diasMax >= 60 ? 'text-destructive' : 'text-muted-foreground')}>{d.diasMax} d</span>
+                    <span className={cn('ml-1.5 text-[12.65px]', d.diasMax >= 60 ? 'text-destructive' : 'text-muted-foreground')}>{d.diasMax} d</span>
                   </span>
                 </li>
               ))}

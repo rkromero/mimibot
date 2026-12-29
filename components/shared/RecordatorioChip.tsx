@@ -24,7 +24,7 @@ export default function RecordatorioChip({ fecha, nota, className }: Props) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium whitespace-nowrap',
+        'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12.65px] font-medium whitespace-nowrap',
         COLOR[estadoRecordatorio(fecha, hoy)],
         className,
       )}

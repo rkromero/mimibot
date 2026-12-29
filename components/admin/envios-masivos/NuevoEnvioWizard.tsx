@@ -210,7 +210,7 @@ export default function NuevoEnvioWizard({ onClose, onCreado }: { onClose: () =>
                               {n.secundario ? `${n.secundario} · ` : ''}{c.etapa ?? '—'}{c.asignadoNombre ? ` · ${c.asignadoNombre}` : ''}
                             </span>
                           </span>
-                          {c.excluido && <span className="text-[11px] text-amber-700 dark:text-amber-300 shrink-0">{MOTIVO_EXCLUSION_LABEL[c.excluido]}</span>}
+                          {c.excluido && <span className="text-[12.65px] text-amber-700 dark:text-amber-300 shrink-0">{MOTIVO_EXCLUSION_LABEL[c.excluido]}</span>}
                         </label>
                       )
                     })}
@@ -245,11 +245,11 @@ export default function NuevoEnvioWizard({ onClose, onCreado }: { onClose: () =>
               )}
               {template && (
                 <div className="bg-muted/40 border border-border rounded-lg p-4">
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">
+                  <p className="text-[12.65px] uppercase tracking-wide text-muted-foreground mb-1">
                     Así le llega a {primero ? nombreLead(primero.nombre, primero.empresa).principal : 'cada lead'}
                   </p>
                   <p className="text-sm whitespace-pre-wrap">{previewTexto}</p>
-                  <p className="text-[11px] text-muted-foreground mt-2">
+                  <p className="text-[12.65px] text-muted-foreground mt-2">
                     Variables: nombre del contacto, vendedor asignado (si no tiene, quien manda el envío) y producto de interés.
                   </p>
                 </div>
@@ -344,7 +344,7 @@ function ResumenChips({ resumen, destildados }: { resumen: ResumenExclusiones; d
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map((i) => (
-        <span key={i.label} className={cn('px-2 py-0.5 rounded-full text-[11px] font-medium', i.clase)}>{i.n} {i.label}</span>
+        <span key={i.label} className={cn('px-2 py-0.5 rounded-full text-[12.65px] font-medium', i.clase)}>{i.n} {i.label}</span>
       ))}
     </div>
   )

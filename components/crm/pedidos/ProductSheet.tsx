@@ -272,7 +272,7 @@ export default function ProductSheet({
           <div className="flex items-center gap-1.5 min-w-0">
             <p className="text-base font-medium text-foreground truncate">{p.nombre}</p>
             {p.marcaNombre && (
-              <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">
+              <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[11.5px] font-medium bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">
                 {p.marcaNombre}
               </span>
             )}
@@ -294,15 +294,15 @@ export default function ProductSheet({
               {formatMoney(parseFloat(p.precio))}
             </span>
             {p.bajoCritico ? (
-              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+              <span className="text-[11.5px] font-medium px-1.5 py-0.5 rounded bg-red-100 text-red-700">
                 Stock: {p.stockActual}
               </span>
             ) : p.stockActual > 0 ? (
-              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-green-50 text-green-700">
+              <span className="text-[11.5px] font-medium px-1.5 py-0.5 rounded bg-green-50 text-green-700">
                 Stock: {p.stockActual}
               </span>
             ) : (
-              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+              <span className="text-[11.5px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                 Sin stock
               </span>
             )}

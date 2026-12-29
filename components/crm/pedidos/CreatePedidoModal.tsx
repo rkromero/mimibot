@@ -655,7 +655,7 @@ export default function CreatePedidoModal({ clienteId, onClose, onPedidoCreado }
                 {/* Productos habituales del cliente — 1 toque para sumar */}
                 {habitualesDisponibles.length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-[11px] uppercase tracking-wide font-medium text-muted-foreground px-1">
+                    <p className="text-[12.65px] uppercase tracking-wide font-medium text-muted-foreground px-1">
                       Habituales de este cliente
                     </p>
                     <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

@@ -186,7 +186,7 @@ export default function MetaFormRow({ vendedor, meta, onSave, isSaving, isLocked
               {vendedor.name}
             </span>
             <span className={cn(
-              'text-[10px] font-semibold px-1.5 py-0.5 rounded-full',
+              'text-[11.5px] font-semibold px-1.5 py-0.5 rounded-full',
               isVendedor
                 ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300'
                 : 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',

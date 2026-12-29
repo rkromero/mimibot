@@ -62,7 +62,7 @@ export default function MessageBubble({ message }: { message: MessageWithAttachm
             <>
               {/* Plantilla aprobada de Meta: el cuerpo guardado ya tiene las variables resueltas */}
               <p className="whitespace-pre-wrap break-words">{message.body}</p>
-              <p className="text-[10px] uppercase tracking-wide opacity-70 mt-1">
+              <p className="text-[11.5px] uppercase tracking-wide opacity-70 mt-1">
                 {message.envioMasivo ? `Envío masivo · ${message.envioMasivo.nombre}` : 'Plantilla'}
               </p>
             </>
@@ -71,7 +71,7 @@ export default function MessageBubble({ message }: { message: MessageWithAttachm
               {/* Media con texto: p. ej. transcripción automática de una nota de voz */}
               <p className="whitespace-pre-wrap break-words">{message.body}</p>
               {message.contentType === 'audio' && (
-                <p className="text-[10px] uppercase tracking-wide opacity-70 mt-1">Transcripción automática</p>
+                <p className="text-[11.5px] uppercase tracking-wide opacity-70 mt-1">Transcripción automática</p>
               )}
             </>
           ) : message.attachments.length === 0 ? (

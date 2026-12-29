@@ -142,7 +142,7 @@ export default function MetaCard({
           <p className="text-3xl font-bold text-foreground tabular-nums leading-tight mt-1">
             {fmt(alcanzado)}
           </p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">de {fmt(objetivo)}</p>
+          <p className="text-[12.65px] text-muted-foreground mt-0.5">de {fmt(objetivo)}</p>
         </div>
         {/* Right: chip + progress bar */}
         <div className="shrink-0 flex flex-col items-end gap-2">
@@ -154,7 +154,7 @@ export default function MetaCard({
                 style={{ width: `${barWidth}%` }}
               />
             </div>
-            <p className="text-[10px] text-muted-foreground text-right mt-0.5">{pct}%</p>
+            <p className="text-[11.5px] text-muted-foreground text-right mt-0.5">{pct}%</p>
           </div>
         </div>
       </div>

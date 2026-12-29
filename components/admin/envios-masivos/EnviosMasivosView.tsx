@@ -60,7 +60,7 @@ export default function EnviosMasivosView() {
         ) : (
           <div className="bg-card border border-border rounded-lg overflow-hidden">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-[11px] uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/50 text-[12.65px] uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="text-left font-medium px-4 py-2">Envío</th>
                   <th className="text-left font-medium px-4 py-2 hidden md:table-cell">Plantilla</th>
@@ -74,16 +74,16 @@ export default function EnviosMasivosView() {
                   <tr key={e.id} className="border-t border-border hover:bg-accent/40">
                     <td className="px-4 py-2.5">
                       <Link href={`/admin/envios-masivos/${e.id}`} className="font-medium hover:underline">{e.nombre}</Link>
-                      <p className="text-[11px] text-muted-foreground">{e.creadoPorNombre ?? ''}</p>
+                      <p className="text-[12.65px] text-muted-foreground">{e.creadoPorNombre ?? ''}</p>
                     </td>
                     <td className="px-4 py-2.5 font-mono text-xs hidden md:table-cell">{e.templateName}</td>
                     <td className="px-4 py-2.5 text-xs">{formatFechaHoraAR(e.programadoAt)}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums">
                       {e.enviados} / {e.total - e.omitidos}
-                      {e.fallidos > 0 && <span className="ml-1 text-[11px] text-destructive">{e.fallidos} fallidos</span>}
+                      {e.fallidos > 0 && <span className="ml-1 text-[12.65px] text-destructive">{e.fallidos} fallidos</span>}
                     </td>
                     <td className="px-4 py-2.5">
-                      <span className={cn('px-2 py-0.5 rounded-full text-[11px] font-medium', ESTADO_ENVIO[e.estado].clase)}>{ESTADO_ENVIO[e.estado].label}</span>
+                      <span className={cn('px-2 py-0.5 rounded-full text-[12.65px] font-medium', ESTADO_ENVIO[e.estado].clase)}>{ESTADO_ENVIO[e.estado].label}</span>
                     </td>
                   </tr>
                 ))}

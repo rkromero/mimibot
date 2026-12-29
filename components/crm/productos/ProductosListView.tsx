@@ -253,7 +253,7 @@ export default function ProductosListView() {
                 return (
                   <span>
                     {formatMoney(row.costeo.costoUnitario)}
-                    <span className="block text-[10px] text-sky-600 dark:text-sky-400">Receta</span>
+                    <span className="block text-[11.5px] text-sky-600 dark:text-sky-400">Receta</span>
                   </span>
                 )
               }
@@ -261,7 +261,7 @@ export default function ProductosListView() {
                 ? (
                   <span>
                     {formatMoney(row.costo)}
-                    <span className="block text-[10px] text-muted-foreground">Manual</span>
+                    <span className="block text-[11.5px] text-muted-foreground">Manual</span>
                   </span>
                 )
                 : <span>—</span>

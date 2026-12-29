@@ -68,7 +68,7 @@ function NavTab({
       href={href}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] transition-colors min-h-[56px]',
+        'flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[12.65px] transition-colors min-h-[56px]',
         active ? 'text-primary' : 'text-muted-foreground',
       )}
     >
@@ -115,7 +115,7 @@ function FieldNav({ user, onNewPedido }: Props) {
       {/* Tab: Inbox (with badge) */}
       <NavTab href="/inbox" label="Inbox" icon={MessageSquare} active={inboxActive}>
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-primary text-primary-foreground text-[10px] rounded-full flex items-center justify-center tabular-nums">
+          <span className="absolute -top-1 left-3 min-w-4 h-4 px-1 bg-primary text-primary-foreground text-[11.5px] rounded-full flex items-center justify-center tabular-nums">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -126,7 +126,7 @@ function FieldNav({ user, onNewPedido }: Props) {
         type="button"
         onClick={() => onNewPedido?.()}
         aria-label="Nuevo pedido"
-        className="flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] text-muted-foreground min-h-[56px]"
+        className="flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[12.65px] text-muted-foreground min-h-[56px]"
       >
         <span className="w-14 h-14 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-lg -mt-4 ring-4 ring-card">
           <Plus size={24} strokeWidth={2} />
@@ -155,7 +155,7 @@ function FieldNav({ user, onNewPedido }: Props) {
         type="button"
         onClick={() => setMasOpen(true)}
         aria-label="Más opciones"
-        className="flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] text-muted-foreground min-h-[56px] transition-colors"
+        className="flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[12.65px] text-muted-foreground min-h-[56px] transition-colors"
       >
         <MoreHorizontal size={22} strokeWidth={1.75} />
         <span className="font-medium">Más</span>
@@ -237,7 +237,7 @@ function GenericTabs({ tabs, pathname, onSearchOpen }: { tabs: typeof ADMIN_TABS
             href={href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] transition-colors min-h-[56px]',
+              'flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[12.65px] transition-colors min-h-[56px]',
               active ? 'text-primary' : 'text-muted-foreground',
             )}
           >
@@ -250,7 +250,7 @@ function GenericTabs({ tabs, pathname, onSearchOpen }: { tabs: typeof ADMIN_TABS
         type="button"
         onClick={onSearchOpen}
         aria-label="Buscar"
-        className="flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] text-muted-foreground min-h-[56px] transition-colors"
+        className="flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[12.65px] text-muted-foreground min-h-[56px] transition-colors"
       >
         <Search size={22} strokeWidth={1.75} />
         <span className="font-medium">Buscar</span>

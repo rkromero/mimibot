@@ -28,7 +28,7 @@ export default function BloqueVentas({ data }: { data: TableroData }) {
                     <span className="tabular-nums">
                       {money(m.facturado)}
                       <span className="ml-1.5 text-xs text-muted-foreground">{pct(share, 0)}</span>
-                      {d && <span className={cn('ml-1.5 text-[11px]', d.startsWith('+') ? 'text-green-600' : 'text-destructive')}>{d}</span>}
+                      {d && <span className={cn('ml-1.5 text-[12.65px]', d.startsWith('+') ? 'text-green-600' : 'text-destructive')}>{d}</span>}
                     </span>
                   </div>
                   <div className="mt-1 h-1.5 w-full rounded-full bg-muted overflow-hidden">
@@ -47,17 +47,17 @@ export default function BloqueVentas({ data }: { data: TableroData }) {
       <div className="space-y-3">
         <div className="grid grid-cols-3 gap-3">
           <div className="bg-card border border-border rounded-lg p-3">
-            <p className="text-[11px] text-muted-foreground">Ticket promedio</p>
+            <p className="text-[12.65px] text-muted-foreground">Ticket promedio</p>
             <p className="text-lg font-bold tabular-nums">{money(v.ticketPromedio)}</p>
           </div>
           <div className="bg-card border border-border rounded-lg p-3">
-            <p className="text-[11px] text-muted-foreground">Clientes que compraron</p>
+            <p className="text-[12.65px] text-muted-foreground">Clientes que compraron</p>
             <p className="text-lg font-bold tabular-nums">{v.clientesQueCompraron}</p>
           </div>
           <div className="bg-card border border-border rounded-lg p-3">
-            <p className="text-[11px] text-muted-foreground">Clientes nuevos</p>
+            <p className="text-[12.65px] text-muted-foreground">Clientes nuevos</p>
             <p className="text-lg font-bold tabular-nums">{v.clientesNuevos}</p>
-            <p className="text-[10px] text-muted-foreground">primer pedido en el mes</p>
+            <p className="text-[11.5px] text-muted-foreground">primer pedido en el mes</p>
           </div>
         </div>
 
@@ -71,7 +71,7 @@ export default function BloqueVentas({ data }: { data: TableroData }) {
           ) : (
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-[11px] text-muted-foreground">
+                <tr className="text-[12.65px] text-muted-foreground">
                   <th className="text-left font-medium pb-1">Vendedor</th>
                   <th className="text-right font-medium pb-1">Ventas</th>
                   <th className="text-right font-medium pb-1">Pedidos / meta</th>

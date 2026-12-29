@@ -169,7 +169,7 @@ export default function RecetaCard({
     await patch({ activo: true }, `Receta "${receta.nombre}" reactivada`)
   }
 
-  const pill = 'inline-flex px-1.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap'
+  const pill = 'inline-flex px-1.5 py-0.5 rounded-full text-[12.65px] font-medium whitespace-nowrap'
 
   return (
     <div className={cn('border border-border rounded-lg p-3', !receta.activo && 'opacity-60')}>

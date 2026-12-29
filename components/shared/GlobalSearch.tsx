@@ -138,7 +138,7 @@ export default function GlobalSearch({ open, onClose }: Props) {
               <X size={15} />
             </button>
           )}
-          <kbd className="hidden sm:inline-flex h-5 items-center gap-1 rounded border border-border px-1.5 text-[10px] text-muted-foreground">
+          <kbd className="hidden sm:inline-flex h-5 items-center gap-1 rounded border border-border px-1.5 text-[11.5px] text-muted-foreground">
             ESC
           </kbd>
         </div>
@@ -210,7 +210,7 @@ export default function GlobalSearch({ open, onClose }: Props) {
 function Section({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="flex items-center gap-1.5 px-4 py-1.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+      <div className="flex items-center gap-1.5 px-4 py-1.5 text-[12.65px] font-semibold text-muted-foreground uppercase tracking-wider">
         {icon}
         {label}
       </div>

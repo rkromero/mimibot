@@ -313,7 +313,7 @@ function CotizarModal({ leadId, onClose }: { leadId: string; onClose: () => void
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="text-left text-[11px] text-muted-foreground border-b border-border">
+                    <tr className="text-left text-[12.65px] text-muted-foreground border-b border-border">
                       <th className="py-1.5 pr-2 font-medium">Cantidad</th>
                       <th className="py-1.5 pr-2 font-medium text-right">$/u</th>
                       <th className="py-1.5 pr-2 font-medium text-right">Neto</th>
@@ -330,7 +330,7 @@ function CotizarModal({ leadId, onClose }: { leadId: string; onClose: () => void
                           <tr className={cn(esc.elegido && 'bg-primary/5 font-medium text-foreground')}>
                             <td className="pt-1.5 pr-2 tabular-nums">
                               {esc.cantidad.toLocaleString('es-AR')}
-                              {esc.elegido && <span className="ml-1 text-[10px] text-primary">●</span>}
+                              {esc.elegido && <span className="ml-1 text-[11.5px] text-primary">●</span>}
                             </td>
                             <td className="pt-1.5 pr-2 text-right tabular-nums">{fmt(esc.precioUnitNeto)}</td>
                             <td className="pt-1.5 pr-2 text-right tabular-nums">{fmt(esc.neto)}</td>
@@ -339,7 +339,7 @@ function CotizarModal({ leadId, onClose }: { leadId: string; onClose: () => void
                           </tr>
                           {/* Rentabilidad interna del vendedor: no viaja al PDF */}
                           <tr className={cn('border-b border-border/60', esc.elegido && 'bg-primary/5')}>
-                            <td colSpan={5} className="pb-1.5 text-[10px] text-muted-foreground">
+                            <td colSpan={5} className="pb-1.5 text-[11.5px] text-muted-foreground">
                               Interno · costo {fmt(esc.costoInsumosUnitario)}/u · ganancia {fmt(ganancia)}/u ·{' '}
                               <span className={cn('font-medium', margenColorClass(margenReal, preview.margenObjetivoPct))}>
                                 margen {margenReal.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%
@@ -352,7 +352,7 @@ function CotizarModal({ leadId, onClose }: { leadId: string; onClose: () => void
                   </tbody>
                 </table>
               </div>
-              <p className="mt-2 text-[11px] text-muted-foreground">
+              <p className="mt-2 text-[12.65px] text-muted-foreground">
                 Validez: {preview.validezDias} días.
                 {preview.escenarios[0] && preview.escenarios[0].setup > 0 &&
                   ` Incluye setup de packaging: ${fmt(preview.escenarios[0].setup)}.`}
@@ -498,7 +498,7 @@ export function PropuestasList({ leadId, mobile }: { leadId: string; mobile?: bo
 
   return (
     <div className="px-4 py-2.5 border-b border-border">
-      <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-2">
+      <p className="text-[12.65px] font-medium text-muted-foreground uppercase tracking-wide mb-2">
         Propuestas
       </p>
       <div className="flex flex-col gap-1.5">
@@ -517,14 +517,14 @@ export function PropuestasList({ leadId, mobile }: { leadId: string; mobile?: bo
                   #{p.numero} · {p.cantidad.toLocaleString('es-AR')} u × {p.gramaje} g
                 </span>
                 <span className={cn(
-                  'text-[10px] px-1.5 py-0.5 rounded-full font-medium shrink-0',
+                  'text-[11.5px] px-1.5 py-0.5 rounded-full font-medium shrink-0',
                   ESTADO_PROPUESTA_COLOR[p.estado],
                 )}>
                   {ESTADO_PROPUESTA_LABEL[p.estado]}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-[12.65px] text-muted-foreground">
                   {formatFechaInstanteAR(p.fecha, true)} · vence {formatFechaAR(p.vigenteHasta, true)}
                 </span>
                 <span className="text-xs font-medium text-foreground tabular-nums">{fmt(p.total)}</span>
@@ -535,7 +535,7 @@ export function PropuestasList({ leadId, mobile }: { leadId: string; mobile?: bo
                     onClick={() => { void resolver(p, 'aprobada') }}
                     disabled={resolviendo === p.id}
                     className={cn(
-                      'inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md bg-green-600 text-white hover:bg-green-700 transition-colors disabled:opacity-50',
+                      'inline-flex items-center gap-1 px-2 py-1 text-[12.65px] font-medium rounded-md bg-green-600 text-white hover:bg-green-700 transition-colors disabled:opacity-50',
                       mobile && 'min-h-[44px] flex-1 justify-center text-sm',
                     )}
                   >
@@ -545,7 +545,7 @@ export function PropuestasList({ leadId, mobile }: { leadId: string; mobile?: bo
                     onClick={() => { void resolver(p, 'rechazada') }}
                     disabled={resolviendo === p.id}
                     className={cn(
-                      'inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border border-border text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50',
+                      'inline-flex items-center gap-1 px-2 py-1 text-[12.65px] font-medium rounded-md border border-border text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50',
                       mobile && 'min-h-[44px] flex-1 justify-center text-sm',
                     )}
                   >
@@ -578,7 +578,7 @@ export function PropuestasList({ leadId, mobile }: { leadId: string; mobile?: bo
                 >
                   <Mail size={13} />
                 </button>
-                {busy && <span className="text-[10px] text-muted-foreground">Enviando...</span>}
+                {busy && <span className="text-[11.5px] text-muted-foreground">Enviando...</span>}
                 <button
                   onClick={() => { setDeleteError(null); setEliminando(p) }}
                   disabled={busy || isDeleting}

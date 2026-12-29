@@ -191,7 +191,7 @@ export default function InboxView({ user }: Props) {
     <div className="flex h-full">
       {/* Mobile conversation fullscreen */}
       {mobileView === 'conversation' && selectedConvId && (
-        <div className="flex flex-col w-full h-full md:hidden">
+        <div className="flex flex-col w-full h-full md:hidden pb-[calc(4rem+max(1rem,env(safe-area-inset-bottom)))]">
           <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-card shrink-0">
             <button
               onClick={handleCloseConversation}
@@ -374,7 +374,7 @@ export default function InboxView({ user }: Props) {
                         {nombreLead(item.nombre, item.empresa).principal}
                       </span>
                       <span className={cn(
-                        'shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full',
+                        'shrink-0 text-[11.5px] font-medium px-1.5 py-0.5 rounded-full',
                         item.tipo === 'cliente'
                           ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
                           : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',

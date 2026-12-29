@@ -75,7 +75,7 @@ export default function ResumenLeadChips({ leadId, lead, onAbrir }: Props) {
     },
   })
 
-  const chip = 'inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0'
+  const chip = 'inline-flex items-center gap-1 px-2 py-1 rounded-full text-[12.65px] font-medium whitespace-nowrap shrink-0'
   const muestraEstado = lead.muestraPedido?.estado ?? (lead.muestraEntregadaAt ? 'entregado' : null)
   const propuestasCount = propuestas?.length ?? 0
   const propuestasEnviadas = propuestas?.filter((p) => p.estado === 'enviada' || p.estado === 'aceptada').length ?? 0
@@ -111,7 +111,7 @@ export default function ResumenLeadChips({ leadId, lead, onAbrir }: Props) {
           <button
             type="button"
             onClick={onAbrir}
-            className={cn(chip, 'bg-purple-600 text-white uppercase text-[10px] font-bold')}
+            className={cn(chip, 'bg-purple-600 text-white uppercase text-[11.5px] font-bold')}
             title="Falta avisarle al cliente que salió la muestra"
           >
             Sin avisar

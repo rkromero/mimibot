@@ -138,7 +138,7 @@ function SidebarLink({
       <Icon size={15} strokeWidth={1.75} />
       <span className="flex-1">{label}</span>
       {badge != null && badge > 0 && (
-        <span className="min-w-[18px] px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold text-center tabular-nums leading-none">
+        <span className="min-w-[18px] px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[11.5px] font-bold text-center tabular-nums leading-none">
           {badge > 99 ? '99+' : badge}
         </span>
       )}

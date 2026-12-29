@@ -24,7 +24,7 @@ export default function GradoBadge({ grado, score, conTexto = false, className }
       title={title}
       className={cn(
         'inline-flex items-center justify-center rounded-full font-semibold shrink-0',
-        conTexto ? 'px-2 py-0.5 text-[11px]' : 'h-4 min-w-4 px-1 text-[10px]',
+        conTexto ? 'px-2 py-0.5 text-[12.65px]' : 'h-4 min-w-4 px-1 text-[11.5px]',
         ESTILO[g] ?? ESTILO['C'],
         className,
       )}

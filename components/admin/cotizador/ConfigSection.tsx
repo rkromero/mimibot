@@ -41,7 +41,7 @@ function MarkupEquivalente({ margenPct }: { margenPct: string }) {
   if (!Number.isFinite(m) || m < 0 || m >= 100) return null
   const markup = (m / (100 - m)) * 100
   return (
-    <p className="mt-1 text-[11px] text-muted-foreground">
+    <p className="mt-1 text-[12.65px] text-muted-foreground">
       Equivale a un markup de {markup.toLocaleString('es-AR', { maximumFractionDigits: 1 })}% sobre el costo.
     </p>
   )
@@ -222,7 +222,7 @@ export default function ConfigSection() {
           <div className="flex items-center justify-between mb-1">
             <label className="text-xs text-muted-foreground">Condiciones comerciales</label>
             <span className={cn(
-              'text-[11px] tabular-nums',
+              'text-[12.65px] tabular-nums',
               form.condicionesComerciales.length > 2500
                 ? 'text-amber-600 dark:text-amber-400 font-medium'
                 : 'text-muted-foreground',
@@ -248,7 +248,7 @@ export default function ConfigSection() {
           <label className="block text-xs text-muted-foreground mb-1">
             Condiciones de packaging personalizado
           </label>
-          <p className="text-[11px] text-muted-foreground mb-1">
+          <p className="text-[12.65px] text-muted-foreground mb-1">
             Se agrega a las condiciones solo cuando la propuesta es con packaging personalizado.
           </p>
           <textarea
@@ -292,7 +292,7 @@ export default function ConfigSection() {
           <p className="text-xs text-muted-foreground py-2">Sin escalones: no se aplica descuento por volumen.</p>
         ) : (
           <div className="space-y-1.5">
-            <div className="grid grid-cols-[1fr_1fr_1fr_28px] gap-2 text-[11px] text-muted-foreground px-0.5">
+            <div className="grid grid-cols-[1fr_1fr_1fr_28px] gap-2 text-[12.65px] text-muted-foreground px-0.5">
               <span>Desde (u.)</span>
               <span>Hasta (u.)</span>
               <span>Desc. (%)</span>

@@ -303,7 +303,7 @@ export default function GastosPage() {
         <div>
           <span className="font-medium text-foreground">{row.categoriaNombre}</span>
           <span className={cn(
-            'block text-[10px] uppercase tracking-wide',
+            'block text-[11.5px] uppercase tracking-wide',
             row.categoriaTipo === 'costo_directo' ? 'text-amber-600' : 'text-muted-foreground',
           )}>
             {row.categoriaTipo === 'costo_directo' ? 'Costo directo' : 'Gasto operativo'}
@@ -626,7 +626,7 @@ export default function GastosPage() {
                     placeholder="Nombre del proveedor"
                     className={inputClass}
                   />
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[12.65px] text-muted-foreground">
                     Los demás datos (CUIT, teléfono, etc.) se completan después en Control → Proveedores.
                   </p>
                   <div className="flex gap-2">

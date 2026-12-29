@@ -147,7 +147,7 @@ export default function UnificarClienteModal({ target, onClose, onSuccess }: Pro
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {/* Base que se conserva */}
           <div className="rounded-lg border border-primary/40 bg-primary/5 p-3">
-            <p className="text-[11px] uppercase tracking-wide font-medium text-primary mb-0.5">
+            <p className="text-[12.65px] uppercase tracking-wide font-medium text-primary mb-0.5">
               Base — se conserva
             </p>
             <p className="text-sm font-semibold text-foreground">
@@ -177,7 +177,7 @@ export default function UnificarClienteModal({ target, onClose, onSuccess }: Pro
               />
             </div>
             {!debouncedSearch && (
-              <p className="text-[11px] text-muted-foreground mt-1">
+              <p className="text-[12.65px] text-muted-foreground mt-1">
                 Sugerencias: posibles duplicados de {nombreCompleto(target)}
               </p>
             )}
@@ -207,7 +207,7 @@ export default function UnificarClienteModal({ target, onClose, onSuccess }: Pro
                       <span className="text-xs text-muted-foreground">{nombreSecundario(c)}</span>
                     )}
                     {esPosibleDuplicado(c, target) && (
-                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                      <span className="px-1.5 py-0.5 rounded-full text-[11.5px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
                         Posible duplicado
                       </span>
                     )}

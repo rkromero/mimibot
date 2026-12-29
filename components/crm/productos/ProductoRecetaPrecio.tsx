@@ -93,14 +93,14 @@ export default function ProductoRecetaPrecio({
                 <Info size={12} className="text-sky-600 dark:text-sky-400" />
                 <span className="pointer-events-none absolute left-0 top-5 z-20 hidden group-hover:block group-focus:block w-60 rounded-md border border-border bg-card p-2 shadow-lg">
                   {receta.costo.detalle.map((d) => (
-                    <span key={d.insumoId} className="flex justify-between text-[11px] text-muted-foreground">
+                    <span key={d.insumoId} className="flex justify-between text-[12.65px] text-muted-foreground">
                       <span>{d.nombre}</span><span>$ {d.costo.toFixed(2)}</span>
                     </span>
                   ))}
-                  <span className="flex justify-between text-[11px] text-muted-foreground">
+                  <span className="flex justify-between text-[12.65px] text-muted-foreground">
                     <span>Packaging</span><span>$ {receta.costo.costoPackaging.toFixed(2)}</span>
                   </span>
-                  <span className="flex justify-between text-[11px] font-semibold text-foreground border-t border-border mt-1 pt-1">
+                  <span className="flex justify-between text-[12.65px] font-semibold text-foreground border-t border-border mt-1 pt-1">
                     <span>Costo unitario</span><span>$ {receta.costo.costoUnitario.toFixed(2)}</span>
                   </span>
                 </span>
@@ -115,7 +115,7 @@ export default function ProductoRecetaPrecio({
             placeholder="0.00"
             className={cn(inputClass, receta && 'bg-muted/50 text-muted-foreground cursor-default')}
           />
-          {receta && <p className="text-[11px] text-muted-foreground mt-0.5">Calculado desde la receta</p>}
+          {receta && <p className="text-[12.65px] text-muted-foreground mt-0.5">Calculado desde la receta</p>}
         </div>
       </div>
 
@@ -152,13 +152,13 @@ export default function ProductoRecetaPrecio({
           </div>
           {difiere && neto != null && difPct != null && (
             <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="inline-flex px-1.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+              <span className="inline-flex px-1.5 py-0.5 rounded-full text-[12.65px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
                 Precio guardado {difPct > 0 ? '+' : ''}{difPct}% vs sugerido
               </span>
               <button
                 type="button"
                 onClick={() => onPrecio(neto.toFixed(2))}
-                className="text-[11px] text-primary underline hover:no-underline"
+                className="text-[12.65px] text-primary underline hover:no-underline"
               >
                 Usar precio sugerido
               </button>

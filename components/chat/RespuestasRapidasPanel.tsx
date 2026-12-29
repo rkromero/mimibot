@@ -135,7 +135,7 @@ export default function RespuestasRapidasPanel({ conversationId, variables, abie
               className="group flex flex-col gap-1 px-3 py-2.5 border-b border-border cursor-pointer hover:bg-accent/50 focus:outline-none focus:bg-accent/50 transition-colors"
             >
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary shrink-0">
+                <span className="text-[12.65px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary shrink-0">
                   /{r.atajo}
                 </span>
                 <span className="text-xs font-medium text-foreground truncate flex-1">{r.titulo}</span>
@@ -175,7 +175,7 @@ export default function RespuestasRapidasPanel({ conversationId, variables, abie
       </div>
 
       <div className="px-3 py-2 border-t border-border shrink-0">
-        <p className="text-[10px] text-muted-foreground leading-snug">
+        <p className="text-[11.5px] text-muted-foreground leading-snug">
           Click para insertar en el cuadro · <Send size={9} className="inline" /> para enviar directo · escribí{' '}
           <span className="font-mono">/</span> en el chat para buscar por comando.
         </p>

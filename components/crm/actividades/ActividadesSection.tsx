@@ -92,7 +92,7 @@ function ActividadRow({
           {actividad.asignadoNombre && (
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <span
-                className="w-4 h-4 rounded-full inline-flex items-center justify-center text-white text-[10px] shrink-0"
+                className="w-4 h-4 rounded-full inline-flex items-center justify-center text-white text-[11.5px] shrink-0"
                 style={{ backgroundColor: actividad.asignadoColor ?? '#6b7280' }}
               >
                 {actividad.asignadoNombre[0]?.toUpperCase()}

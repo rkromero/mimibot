@@ -205,35 +205,35 @@ function RutaExpresoPedidoCard({ pedido, onDelivered }: { pedido: Pedido; onDeli
           {pedido.cliente.telefono ? (
             <a href={`tel:${pedido.cliente.telefono}`} className="flex flex-col items-center justify-center gap-1 min-h-[48px] bg-secondary hover:bg-secondary/80 active:bg-secondary/60 rounded-xl transition-colors text-secondary-foreground">
               <Phone size={17} strokeWidth={2} />
-              <span className="text-[11px] font-medium">Llamar</span>
+              <span className="text-[12.65px] font-medium">Llamar</span>
             </a>
           ) : (
             <span className="flex flex-col items-center justify-center gap-1 min-h-[48px] rounded-xl bg-muted/40 opacity-40 cursor-not-allowed text-muted-foreground">
               <Phone size={17} />
-              <span className="text-[11px] font-medium">Llamar</span>
+              <span className="text-[12.65px] font-medium">Llamar</span>
             </span>
           )}
 
           {cleanPhone ? (
             <button type="button" onClick={() => void handleOpenInbox()} className="flex flex-col items-center justify-center gap-1 min-h-[48px] bg-green-100 hover:bg-green-200 dark:bg-green-900/30 dark:hover:bg-green-900/50 rounded-xl transition-colors text-green-700 dark:text-green-400">
               <MessageCircle size={17} strokeWidth={2} />
-              <span className="text-[11px] font-medium">WhatsApp</span>
+              <span className="text-[12.65px] font-medium">WhatsApp</span>
             </button>
           ) : (
             <span className="flex flex-col items-center justify-center gap-1 min-h-[48px] rounded-xl bg-muted/40 opacity-40 cursor-not-allowed text-muted-foreground">
               <MessageCircle size={17} />
-              <span className="text-[11px] font-medium">WhatsApp</span>
+              <span className="text-[12.65px] font-medium">WhatsApp</span>
             </span>
           )}
 
           <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center justify-center gap-1 min-h-[48px] bg-blue-100 hover:bg-blue-200 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 rounded-xl transition-colors text-blue-700 dark:text-blue-400">
             <MapPin size={17} strokeWidth={2} />
-            <span className="text-[11px] font-medium">Mapa</span>
+            <span className="text-[12.65px] font-medium">Mapa</span>
           </a>
 
           <button type="button" onClick={() => setSheetOpen(true)} className="flex flex-col items-center justify-center gap-1 min-h-[48px] bg-primary hover:bg-primary/90 active:bg-primary/80 rounded-xl transition-colors text-primary-foreground">
             <CheckCircle2 size={17} strokeWidth={2} />
-            <span className="text-[11px] font-medium">Entregar</span>
+            <span className="text-[12.65px] font-medium">Entregar</span>
           </button>
         </div>
       </article>

@@ -136,12 +136,12 @@ export default function PedidoCard({ id, fecha, total, saldoPendiente, metodoEnt
               aria-label={`Llamar a ${nombreCompleto(cliente)}`}
             >
               <Phone size={18} strokeWidth={2} />
-              <span className="text-[11px] font-medium">Llamar</span>
+              <span className="text-[12.65px] font-medium">Llamar</span>
             </a>
           ) : (
             <span className="flex flex-col items-center justify-center gap-1 min-h-[52px] rounded-xl bg-muted/40 opacity-40 cursor-not-allowed text-muted-foreground">
               <Phone size={18} />
-              <span className="text-[11px] font-medium">Llamar</span>
+              <span className="text-[12.65px] font-medium">Llamar</span>
             </span>
           )}
 
@@ -155,12 +155,12 @@ export default function PedidoCard({ id, fecha, total, saldoPendiente, metodoEnt
               aria-label={`Escribir por WhatsApp a ${nombreCompleto(cliente)}`}
             >
               <MessageCircle size={18} strokeWidth={2} />
-              <span className="text-[11px] font-medium">WhatsApp</span>
+              <span className="text-[12.65px] font-medium">WhatsApp</span>
             </button>
           ) : (
             <span className="flex flex-col items-center justify-center gap-1 min-h-[52px] rounded-xl bg-muted/40 opacity-40 cursor-not-allowed text-muted-foreground">
               <MessageCircle size={18} />
-              <span className="text-[11px] font-medium">WhatsApp</span>
+              <span className="text-[12.65px] font-medium">WhatsApp</span>
             </span>
           )}
 
@@ -172,7 +172,7 @@ export default function PedidoCard({ id, fecha, total, saldoPendiente, metodoEnt
             aria-label="Navegar con Google Maps"
           >
             <Navigation size={18} strokeWidth={2} />
-            <span className="text-[11px] font-medium">Navegar</span>
+            <span className="text-[12.65px] font-medium">Navegar</span>
           </button>
 
           {/* Entregar */}
@@ -183,7 +183,7 @@ export default function PedidoCard({ id, fecha, total, saldoPendiente, metodoEnt
             aria-label="Entregar y cobrar"
           >
             <CheckCircle size={18} strokeWidth={2} />
-            <span className="text-[11px] font-medium">Entregar</span>
+            <span className="text-[12.65px] font-medium">Entregar</span>
           </button>
         </div>
       </article>

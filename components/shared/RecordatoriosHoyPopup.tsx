@@ -103,7 +103,7 @@ export default function RecordatoriosHoyPopup({ user }: { user: Session['user'] 
                       <span className="text-sm font-medium text-foreground truncate">{r.nombre}</span>
                       <span
                         className={cn(
-                          'shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium',
+                          'shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12.65px] font-medium',
                           r.vencido
                             ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
                             : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',

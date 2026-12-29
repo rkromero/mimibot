@@ -23,7 +23,7 @@ function Avatar({ name, color }: { name: string | null; color: string }) {
   const initials = (name ?? '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
   return (
     <span
-      className="inline-flex items-center justify-center w-6 h-6 rounded-full text-white text-[10px] font-semibold shrink-0"
+      className="inline-flex items-center justify-center w-6 h-6 rounded-full text-white text-[11.5px] font-semibold shrink-0"
       style={{ backgroundColor: color }}
     >
       {initials}
@@ -142,12 +142,12 @@ export default function TerritoriosListView({ role }: { role: string }) {
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-foreground truncate">{t.nombre}</span>
                     {t.esLegacy && (
-                      <span className="text-[10px] px-1.5 py-0.5 bg-muted text-muted-foreground rounded font-medium shrink-0">
+                      <span className="text-[11.5px] px-1.5 py-0.5 bg-muted text-muted-foreground rounded font-medium shrink-0">
                         Legacy
                       </span>
                     )}
                     {t.sinAgente && !t.esLegacy && (
-                      <span className="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 rounded font-medium shrink-0 flex items-center gap-1">
+                      <span className="text-[11.5px] px-1.5 py-0.5 bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 rounded font-medium shrink-0 flex items-center gap-1">
                         <AlertTriangle size={9} />
                         Sin agente
                       </span>

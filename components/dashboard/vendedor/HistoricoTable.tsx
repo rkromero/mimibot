@@ -186,7 +186,7 @@ export default function HistoricoTable({ role }: Props) {
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-semibold text-foreground">{label}</p>
                       {isCurrent && (
-                        <span className="text-[10px] uppercase tracking-wider text-primary font-semibold">
+                        <span className="text-[11.5px] uppercase tracking-wider text-primary font-semibold">
                           Mes actual
                         </span>
                       )}
@@ -229,7 +229,7 @@ export default function HistoricoTable({ role }: Props) {
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-semibold text-foreground">{label}</p>
                       {isCurrent && (
-                        <span className="text-[10px] uppercase tracking-wider text-primary font-semibold">
+                        <span className="text-[11.5px] uppercase tracking-wider text-primary font-semibold">
                           Actual
                         </span>
                       )}
@@ -428,25 +428,25 @@ export default function HistoricoTable({ role }: Props) {
                         <td className="px-3 py-2 font-medium text-foreground whitespace-nowrap">
                           {label}
                           {isCurrent && (
-                            <span className="ml-1.5 text-[10px] uppercase tracking-wider text-primary font-semibold">
+                            <span className="ml-1.5 text-[11.5px] uppercase tracking-wider text-primary font-semibold">
                               ●
                             </span>
                           )}
                         </td>
                         <td className={cn('px-2 py-2 text-center tabular-nums', cellClass(avance.clientesNuevos.estado))}>
                           {avance.clientesNuevos.alcanzado}/{meta.clientesNuevosObjetivo}
-                          <span className="ml-1 text-[10px] opacity-70">({avance.clientesNuevos.pct}%)</span>
+                          <span className="ml-1 text-[11.5px] opacity-70">({avance.clientesNuevos.pct}%)</span>
                         </td>
                         {isVendedor && (
                           <td className={cn('px-2 py-2 text-center tabular-nums', cellClass(avance.clientesPrimerPedido.estado))}>
                             {avance.clientesPrimerPedido.alcanzado}/{meta.pedidosObjetivo}
-                            <span className="ml-1 text-[10px] opacity-70">({avance.clientesPrimerPedido.pct}%)</span>
+                            <span className="ml-1 text-[11.5px] opacity-70">({avance.clientesPrimerPedido.pct}%)</span>
                           </td>
                         )}
                         {!isAgent && !isVendedor && (
                           <td className={cn('px-2 py-2 text-center tabular-nums', cellClass(avance.pedidos.estado))}>
                             {avance.pedidos.alcanzado}/{meta.pedidosObjetivo}
-                            <span className="ml-1 text-[10px] opacity-70">({avance.pedidos.pct}%)</span>
+                            <span className="ml-1 text-[11.5px] opacity-70">({avance.pedidos.pct}%)</span>
                           </td>
                         )}
                         {!isVendedor && (

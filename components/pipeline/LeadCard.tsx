@@ -108,7 +108,7 @@ export default function LeadCard({ lead, onClick, isDragging }: Props) {
               {nombreLead(lead.contact.name, lead.empresa).principal}
             </span>
             {!lead.vistoAt && (
-              <span className="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-500 text-white animate-pulse">
+              <span className="shrink-0 px-1.5 py-0.5 rounded-full text-[11.5px] font-bold uppercase bg-emerald-500 text-white animate-pulse">
                 Nuevo
               </span>
             )}
@@ -132,7 +132,7 @@ export default function LeadCard({ lead, onClick, isDragging }: Props) {
         {lead.muestraEntregadaAt && (
           <span className="flex items-center gap-1 self-start">
             <span
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12.65px] font-medium bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
               title={`Muestra entregada el ${formatFechaInstanteAR(lead.muestraEntregadaAt)}`}
             >
               <FlaskConical size={11} />
@@ -140,7 +140,7 @@ export default function LeadCard({ lead, onClick, isDragging }: Props) {
             </span>
             {esperaAvisoMuestra(lead) && (
               <span
-                className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-purple-600 text-white"
+                className="inline-flex items-center px-1.5 py-0.5 rounded text-[11.5px] font-bold uppercase bg-purple-600 text-white"
                 title="Falta avisarle al cliente que salió la muestra"
               >
                 Sin avisar
@@ -152,7 +152,7 @@ export default function LeadCard({ lead, onClick, isDragging }: Props) {
         {/* El bot tomó las cantidades del primer pedido: falta cargarlo y mandar la proforma */}
         {lead.tags.some((t) => t.name === TAG_NUEVO_PEDIDO) && (
           <span
-            className="inline-flex items-center gap-1 self-start px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-600 text-white"
+            className="inline-flex items-center gap-1 self-start px-1.5 py-0.5 rounded text-[11.5px] font-bold uppercase bg-emerald-600 text-white"
             title="El cliente decidió el primer pedido por el chat: cargalo y mandale la proforma"
           >
             <ShoppingCart size={11} />
