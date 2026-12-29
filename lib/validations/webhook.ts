@@ -28,6 +28,9 @@ const waMessageSchema = z.object({
   video: waMediaObjectSchema.optional(),
   document: waMediaObjectSchema.optional(),
   interactive: waInteractiveSchema.optional(),
+  // Mensaje citado. En los reenviados viene sin `id`; si llega con otra forma
+  // se ignora la cita, nunca el mensaje.
+  context: z.object({ id: z.string().optional() }).optional().catch(undefined),
 })
 
 export const waWebhookSchema = z.object({

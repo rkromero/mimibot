@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { sendTextMessage, sendMediaMessage, uploadMediaToMeta, sendTemplateMessage, buildBodyComponents } from '@/lib/whatsapp/client'
 import { resolveTemplateVariables, applyTemplateValues } from '@/lib/whatsapp/variables'
 import { resolverConversacionParaEnvio, variablesParaChat } from '@/lib/whatsapp/apertura'
+import { resolverCita } from '@/lib/whatsapp/cita'
 import { persistOutboundMedia } from '@/lib/whatsapp/media'
 import { waMediaType, contentTypeFromExt } from '@/lib/whatsapp/mime'
 import { adaptarImagenParaMeta } from '@/lib/whatsapp/imagen-meta'
@@ -28,6 +29,8 @@ const sendTextSchema = z.object({
   /** Plantilla elegida en el chat para abrir la conversación; si falta, se usa la de Ajustes → WhatsApp. */
   templateName: z.string().max(200).optional(),
   templateLang: z.string().max(20).optional(),
+  /** Id (nuestro) del mensaje que se cita al responder */
+  replyToMessageId: z.string().uuid().optional(),
 })
 
 export async function POST(req: NextRequest) {
@@ -57,7 +60,7 @@ async function handleTextSend(req: NextRequest, user: SessionUser) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Datos inválidos' }, { status: 400 })
   }
 
-  const { conversationId, body: text, templateName: elegidaName, templateLang: elegidaLang } = parsed.data
+  const { conversationId, body: text, templateName: elegidaName, templateLang: elegidaLang, replyToMessageId } = parsed.data
   const { waContactPhone, contactName, productoInteres } = await resolverConversacionParaEnvio(user, conversationId)
 
   const dentro24h = await estaDentroDe24h(conversationId)
@@ -163,6 +166,7 @@ async function handleTextSend(req: NextRequest, user: SessionUser) {
 
   // Dentro de la ventana de 24h — enviar texto libre
   if (!text.trim()) throw new ValidationError('Escribí un mensaje para enviar')
+  const citaWaId = replyToMessageId ? await resolverCita(conversationId, replyToMessageId) : null
 
   const [msg] = await db
     .insert(messages)
@@ -173,6 +177,7 @@ async function handleTextSend(req: NextRequest, user: SessionUser) {
       senderId: user.id,
       contentType: 'text',
       body: text,
+      waContextId: citaWaId,
       isRead: true,
       sentAt: new Date(),
     })
@@ -180,7 +185,9 @@ async function handleTextSend(req: NextRequest, user: SessionUser) {
 
   let waMessageId: string | null = null
   try {
-    waMessageId = await sendTextMessage(waContactPhone, text)
+    waMessageId = citaWaId
+      ? await sendTextMessage(waContactPhone, text, citaWaId)
+      : await sendTextMessage(waContactPhone, text)
   } catch (err) {
     console.error('[send] Error enviando por WhatsApp:', err)
   }
@@ -207,6 +214,12 @@ async function handleMediaSend(req: NextRequest, user: SessionUser) {
 
   const { waContactPhone } = await resolverConversacionParaEnvio(user, conversationId)
 
+  const replyTo = formData.get('replyToMessageId')
+  if (replyTo !== null && !z.string().uuid().safeParse(replyTo).success) {
+    throw new ValidationError('Ese mensaje no se puede citar')
+  }
+  const citaWaId = replyTo ? await resolverCita(conversationId, String(replyTo)) : null
+
   // Meta solo acepta JPG/PNG como imagen: WebP, GIF, etc. se convierten a JPG
   // antes de crear el mensaje, así un formato raro no deja una fila fantasma.
   const { buffer, mimeType, filename } = await adaptarImagenParaMeta({
@@ -224,6 +237,7 @@ async function handleMediaSend(req: NextRequest, user: SessionUser) {
       senderType: 'agent',
       senderId: user.id,
       contentType: mediaKind,
+      waContextId: citaWaId,
       isRead: true,
       sentAt: new Date(),
     })
@@ -242,7 +256,9 @@ async function handleMediaSend(req: NextRequest, user: SessionUser) {
 
   let waMessageId: string | null = null
   try {
-    waMessageId = await sendMediaMessage(waContactPhone, metaMediaId, mediaKind)
+    waMessageId = citaWaId
+      ? await sendMediaMessage(waContactPhone, metaMediaId, mediaKind, undefined, citaWaId)
+      : await sendMediaMessage(waContactPhone, metaMediaId, mediaKind)
   } catch (err) {
     console.error('[send] Error enviando media por WhatsApp:', err)
   }

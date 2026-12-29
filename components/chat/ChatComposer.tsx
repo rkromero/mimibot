@@ -15,7 +15,10 @@ import {
   type RespuestaRapida,
   type VariablesRespuesta,
 } from '@/lib/inbox/respuestas-rapidas'
+import { suscribirCitar } from '@/lib/inbox/cita'
+import type { MessageWithAttachments } from '@/types/db'
 import ComandoRespuestas from './ComandoRespuestas'
+import { CitaPreview } from './Cita'
 
 type Props = {
   conversationId: string
@@ -48,6 +51,8 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
   const [templateNotice, setTemplateNotice] = useState(false)
   // Plantilla de último seguimiento mandada desde el chat: cuándo cierra el lead si no responde
   const [cierreUltimoSeguimiento, setCierreUltimoSeguimiento] = useState<string | null>(null)
+  // Mensaje que se está citando; se manda con el próximo WhatsApp
+  const [cita, setCita] = useState<MessageWithAttachments | null>(null)
   const [plantillaKey, setPlantillaKey] = useState<string>('')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -83,6 +88,20 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
       textareaRef.current?.focus()
     })
   }, [conversationId])
+
+  useEffect(() => {
+    setCita(null)
+    return suscribirCitar(conversationId, (mensaje) => {
+      setCita(mensaje)
+      setIsNote(false)
+      textareaRef.current?.focus()
+    })
+  }, [conversationId])
+
+  /** Saca la cita ya enviada, salvo que mientras tanto hayan elegido otra. */
+  function soltarCita(enviada: MessageWithAttachments | null) {
+    setCita((actual) => (actual?.id === enviada?.id ? null : actual))
+  }
 
   // Envío directo desde el panel: manda por WhatsApp sin tocar lo que la
   // persona tenía escrito en el cuadro. Ref para no re-suscribir en cada render.
@@ -196,7 +215,7 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
       const res = await fetch('/api/whatsapp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ conversationId, leadId, body }),
+        body: JSON.stringify({ conversationId, leadId, body, replyToMessageId: cita?.id }),
       })
 
       if (!res.ok) {
@@ -211,6 +230,7 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
 
       const data = await res.json() as { sentAsTemplate?: boolean }
       if (limpiarCuadro) setText('')
+      soltarCita(cita)
       refrescar()
       if (data.sentAsTemplate) {
         setTemplateNotice(true)
@@ -273,6 +293,7 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
     fd.append('file', file)
     fd.append('conversationId', conversationId)
     if (leadId) fd.append('leadId', leadId)
+    if (cita) fd.append('replyToMessageId', cita.id)
 
     setSendError(null)
     try {
@@ -280,6 +301,8 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
       if (!res.ok) {
         const data = await res.json().catch(() => ({})) as { error?: string }
         setSendError(data.error ?? 'No se pudo enviar el archivo.')
+      } else {
+        soltarCita(cita)
       }
     } catch {
       setSendError('No se pudo enviar el archivo.')
@@ -337,6 +360,10 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
           Nota interna
         </button>
       </div>
+
+      {cita && !isNote && !mostrarPanelPlantilla && (
+        <CitaPreview mensaje={cita} onQuitar={() => setCita(null)} />
+      )}
 
       {mostrarPanelPlantilla ? (
         <div className="px-3 py-2 space-y-2">

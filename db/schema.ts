@@ -261,6 +261,8 @@ export const messages = pgTable('messages', {
   waError: text('wa_error'),
   /** Si salió de un envío masivo de plantillas (Operación → Envíos masivos) */
   envioMasivoId: uuid('envio_masivo_id'),
+  /** wamid del mensaje citado (respuesta a un mensaje puntual), entrante o saliente */
+  waContextId: text('wa_context_id'),
 }, (t) => [
   index('messages_conv_sent_idx').on(t.conversationId, t.sentAt),
   uniqueIndex('messages_wa_message_idx').on(t.waMessageId),

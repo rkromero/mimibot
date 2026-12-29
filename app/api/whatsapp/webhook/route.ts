@@ -293,6 +293,7 @@ async function handleInboundMessage(params: {
     .values({
       conversationId,
       waMessageId: msg.id,
+      waContextId: msg.context?.id ?? null,
       direction: 'inbound',
       senderType: 'contact',
       contentType,
@@ -417,6 +418,7 @@ async function handleInboundFromCliente(params: {
     .values({
       conversationId,
       waMessageId: msg.id,
+      waContextId: msg.context?.id ?? null,
       direction: 'inbound',
       senderType: 'contact',
       contentType,

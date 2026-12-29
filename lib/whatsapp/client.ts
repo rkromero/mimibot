@@ -57,7 +57,12 @@ async function waFetch(path: string, options: RequestInit): Promise<unknown> {
   return res.json()
 }
 
-export async function sendTextMessage(to: string, body: string): Promise<string> {
+/** Parte del payload que hace que el mensaje salga citando a otro (por su wamid). */
+function contextoCita(citaWaId?: string) {
+  return citaWaId ? { context: { message_id: citaWaId } } : {}
+}
+
+export async function sendTextMessage(to: string, body: string, citaWaId?: string): Promise<string> {
   to = destinoWhatsapp(to)
   const { phoneNumberId } = await getConfig()
   const data = await waFetch(`/${phoneNumberId}/messages`, {
@@ -66,6 +71,7 @@ export async function sendTextMessage(to: string, body: string): Promise<string>
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
       to,
+      ...contextoCita(citaWaId),
       type: 'text',
       text: { body, preview_url: false },
     }),
@@ -146,6 +152,7 @@ export async function sendMediaMessage(
   mediaId: string,
   mediaType: 'image' | 'audio' | 'video' | 'document',
   caption?: string,
+  citaWaId?: string,
 ): Promise<string> {
   to = destinoWhatsapp(to)
   const { phoneNumberId } = await getConfig()
@@ -161,6 +168,7 @@ export async function sendMediaMessage(
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
       to,
+      ...contextoCita(citaWaId),
       type: mediaType,
       [mediaType]: mediaPayload,
     }),

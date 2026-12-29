@@ -1,10 +1,20 @@
-import { Check, CheckCheck, Clock, AlertCircle } from 'lucide-react'
+import { Check, CheckCheck, Clock, AlertCircle, Reply } from 'lucide-react'
 import { cn, relativeTime } from '@/lib/utils'
 import Avatar from '@/components/shared/Avatar'
 import { tildeDe } from '@/lib/whatsapp/estado-mensaje'
+import { emitirCitar, sePuedeCitar } from '@/lib/inbox/cita'
+import { CitaEnMensaje } from './Cita'
 import type { MessageWithAttachments } from '@/types/db'
 
-export default function MessageBubble({ message }: { message: MessageWithAttachments }) {
+type Props = {
+  message: MessageWithAttachments
+  /** Mensaje al que responde; null si cita uno que no está en el sistema */
+  citado?: MessageWithAttachments | null
+  /** Lleva la lista hasta el mensaje citado */
+  onIrACitado?: (messageId: string) => void
+}
+
+export default function MessageBubble({ message, citado = null, onIrACitado }: Props) {
   const isOutbound = message.direction === 'outbound'
   const isInternal = message.contentType === 'internal_note'
 
@@ -23,8 +33,9 @@ export default function MessageBubble({ message }: { message: MessageWithAttachm
 
   return (
     <div
+      data-message-id={message.id}
       className={cn(
-        'flex items-end gap-2',
+        'group flex items-end gap-2 rounded-lg transition-colors duration-500',
         isOutbound ? 'flex-row-reverse' : 'flex-row',
       )}
     >
@@ -56,6 +67,13 @@ export default function MessageBubble({ message }: { message: MessageWithAttachm
               : 'bg-zinc-100 dark:bg-zinc-800 text-foreground rounded-bl-sm',
           )}
         >
+          {message.waContextId && (
+            <CitaEnMensaje
+              citado={citado}
+              isOutbound={isOutbound}
+              onIr={() => citado && onIrACitado?.(citado.id)}
+            />
+          )}
           {message.contentType === 'text' || message.contentType === 'internal_note' ? (
             <p className="whitespace-pre-wrap break-words">{message.body}</p>
           ) : message.contentType === 'template' && message.body ? (
@@ -94,6 +112,19 @@ export default function MessageBubble({ message }: { message: MessageWithAttachm
           {isOutbound && <span title={tildeDe(message).label}><Tildes message={message} /></span>}
         </span>
       </div>
+
+      {/* En la compu aparece al pasar el mouse; en el celular está siempre */}
+      {sePuedeCitar(message) && (
+        <button
+          type="button"
+          onClick={() => emitirCitar(message)}
+          className="self-center shrink-0 p-1.5 rounded-full text-muted-foreground hover:bg-accent hover:text-foreground transition-opacity md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100"
+          title="Responder citando"
+          aria-label="Responder citando este mensaje"
+        >
+          <Reply size={16} />
+        </button>
+      )}
     </div>
   )
 }

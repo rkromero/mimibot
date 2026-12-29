@@ -78,6 +78,18 @@ describe('waWebhookSchema', () => {
     expect(waWebhookSchema.safeParse(payload).success).toBe(true)
   })
 
+  it('mensaje que cita a otro: conserva el id del citado', () => {
+    const conContexto = (context: unknown) => waWebhookSchema.safeParse(base({
+      messages: [{ from: '549', id: 'wamid.in', timestamp: '1757262000', type: 'text', text: { body: 'Ese' }, context }],
+    }))
+    const idDe = (r: ReturnType<typeof conContexto>) =>
+      r.success ? r.data.entry[0]!.changes[0]!.value.messages![0]!.context?.id : 'rechazado'
+    expect(idDe(conContexto({ from: '5491178243412', id: 'wamid.citado' }))).toBe('wamid.citado')
+    // Reenviado: context sin id. Forma inesperada: se pierde la cita, no el mensaje.
+    expect(idDe(conContexto({ forwarded: true }))).toBeUndefined()
+    expect(idDe(conContexto('raro'))).toBeUndefined()
+  })
+
   it('sigue rechazando lo que no es un webhook de WhatsApp', () => {
     expect(waWebhookSchema.safeParse({ object: 'page', entry: [] }).success).toBe(false)
     expect(waWebhookSchema.safeParse(base({ metadata: undefined })).success).toBe(false)
