@@ -33,6 +33,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
       data: {
         disponible: prep.ok,
         motivo: prep.ok ? null : prep.motivo,
+        aviso: prep.ok ? prep.aviso : null,
         body: prep.ok ? prep.body : null,
         cierraEl: prep.cierraEl.toISOString(),
         templateName: prep.templateName,

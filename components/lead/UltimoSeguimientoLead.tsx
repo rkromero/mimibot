@@ -25,6 +25,7 @@ type Props = {
 type Preview = {
   disponible: boolean
   motivo: string | null
+  aviso: string | null
   body: string | null
   cierraEl: string
   templateName: string
@@ -103,13 +104,13 @@ function UltimoSeguimientoModal({ leadId, esperando, onClose }: ModalProps) {
         const json = await res.json() as { data?: Preview; error?: string }
         if (!activo) return
         if (!res.ok || !json.data) {
-          setPreview({ disponible: false, motivo: json.error ?? 'No se pudo armar la vista previa', body: null, cierraEl: new Date().toISOString(), templateName: '' })
+          setPreview({ disponible: false, motivo: json.error ?? 'No se pudo armar la vista previa', aviso: null, body: null, cierraEl: new Date().toISOString(), templateName: '' })
         } else {
           setPreview(json.data)
         }
       })
       .catch(() => {
-        if (activo) setPreview({ disponible: false, motivo: 'Error de conexión', body: null, cierraEl: new Date().toISOString(), templateName: '' })
+        if (activo) setPreview({ disponible: false, motivo: 'Error de conexión', aviso: null, body: null, cierraEl: new Date().toISOString(), templateName: '' })
       })
       .finally(() => {
         if (activo) setCargando(false)
@@ -211,6 +212,11 @@ function UltimoSeguimientoModal({ leadId, esperando, onClose }: ModalProps) {
           <p className="text-sm text-muted-foreground">Armando la vista previa…</p>
         ) : preview ? (
           <div className="space-y-3">
+            {preview.aviso && (
+              <p className="rounded-md border border-amber-500 bg-amber-50 px-3 py-2 text-sm text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                {preview.aviso}
+              </p>
+            )}
             {preview.body && (
               <div className="rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-900/40 px-3 py-2 text-sm text-foreground whitespace-pre-wrap">
                 {preview.body}
@@ -253,7 +259,7 @@ function UltimoSeguimientoModal({ leadId, esperando, onClose }: ModalProps) {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
             >
               <Send size={13} />
-              Enviar
+              {preview?.aviso ? 'Enviar igual' : 'Enviar'}
             </button>
           )}
         </div>

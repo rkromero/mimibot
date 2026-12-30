@@ -66,6 +66,34 @@ export function mensajeClienteSinRespuesta(
   return pendiente
 }
 
+/**
+ * Si lo último de la charla es una plantilla nuestra, devuelve el último
+ * mensaje del cliente anterior a ella; null si el cliente tiene la última
+ * palabra. La plantilla no contesta lo que preguntó, pero alcanza para que el
+ * vendedor decida: el último seguimiento avisa en lugar de bloquear.
+ */
+export function ultimoMensajeAntesDePlantilla(mensajes: ReadonlyArray<MensajeParaRespuesta>): MensajeParaRespuesta | null {
+  const orden = [...mensajes].sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime())
+  let ultimoCliente: MensajeParaRespuesta | null = null
+  let hayPlantilla = false
+  for (const m of orden) {
+    if (m.direction === 'inbound') {
+      ultimoCliente = m
+      hayPlantilla = false
+    } else if (m.contentType === 'template') {
+      hayPlantilla = true
+    }
+  }
+  return hayPlantilla ? ultimoCliente : null
+}
+
+/** Aviso del modal de último seguimiento cuando después del cliente solo salió una plantilla. */
+export function textoAvisoSoloPlantilla(ultimo: Pick<MensajeParaRespuesta, 'contentType' | 'body'>): string {
+  const b = ultimo.contentType === 'text' ? (ultimo.body?.replace(/\s+/g, ' ').trim() ?? '') : ''
+  const que = b ? `"${b.slice(0, 120)}${b.length > 120 ? '…' : ''}"` : 'un archivo o audio'
+  return `Lo último que mandó el cliente fue ${que} y después solo le salió una plantilla. Si quedó algo sin contestar, respondele antes; si no, podés mandarlo igual.`
+}
+
 /** Qué aviso corresponde según cuánto hace que espera (null = todavía nada o ya es muy viejo). */
 export function nivelSinRespuesta(esperaDesde: Date, ahora: Date = new Date()): NivelSinRespuesta | null {
   const horas = (ahora.getTime() - esperaDesde.getTime()) / HORA_MS

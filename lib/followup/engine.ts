@@ -61,7 +61,7 @@ import {
 } from './ultimo-seguimiento'
 import { esPasoCadencia, procesarPasoCadencia, programarCadenciaPropuesta } from './propuesta-cadencia.engine'
 import { ultimaPropuestaNoLlego } from './sin-respuesta.engine'
-import { mensajeClienteSinRespuesta } from './sin-respuesta'
+import { mensajeClienteSinRespuesta, textoAvisoSoloPlantilla, ultimoMensajeAntesDePlantilla } from './sin-respuesta'
 import { botApagadoPorVendedor } from '@/lib/claude/bot-estado'
 
 /** Plantilla de respaldo del seguimiento de propuesta si en Ajustes no se eligió otra. */
@@ -1279,6 +1279,8 @@ export type PreparacionUltimoSeguimiento =
       valores: string[]
       body: string
       cierraEl: Date
+      /** Se puede mandar, pero conviene que el vendedor lo lea antes */
+      aviso: string | null
     }
   | { ok: false; motivo: string; templateName: string; cierraEl: Date }
 
@@ -1359,8 +1361,12 @@ export async function prepararUltimoSeguimiento(
     limit: 60,
     columns: { senderType: true, contentType: true, direction: true, body: true, sentAt: true },
   })
+  // Si después del cliente salió una plantilla, se avisa y decide el vendedor.
+  let aviso: string | null = null
   if (mensajeClienteSinRespuesta(recientes, config?.respuestasAutomaticasFrases ?? [])) {
-    return noDisponible('El cliente escribió y todavía no le respondimos: contestale antes de mandar el último seguimiento')
+    const ultimoCliente = ultimoMensajeAntesDePlantilla(recientes)
+    if (ultimoCliente) aviso = textoAvisoSoloPlantilla(ultimoCliente)
+    else return noDisponible('El cliente escribió y todavía no le respondimos: contestale antes de mandar el último seguimiento')
   }
 
   const tmpl = await db.query.whatsappTemplates.findFirst({
@@ -1395,6 +1401,7 @@ export async function prepararUltimoSeguimiento(
     valores,
     body,
     cierraEl,
+    aviso,
   }
 }
 
@@ -1411,6 +1418,8 @@ export async function enviarUltimoSeguimiento(
 ): Promise<{ body: string; cierraEl: Date; messageId: string; conversationId: string }> {
   const prep = await prepararUltimoSeguimiento(leadId, user.name)
   if (!prep.ok) throw new ValidationError(prep.motivo)
+  // En un envío masivo nadie lee el aviso caso por caso: ese lead se omite
+  if (prep.aviso && opts.envioMasivoId) throw new ValidationError(prep.aviso)
   const { lead, conversationId, waContactPhone, templateName, templateLang, valores, body } = prep
 
   const waMessageId = await sendTemplateMessage(waContactPhone, templateName, templateLang, buildBodyComponents(valores))
