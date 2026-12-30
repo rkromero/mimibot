@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { addDaysStrAR, todayStrAR } from '@/lib/dates'
+import { addDaysStrAR, formatFechaAR, todayStrAR } from '@/lib/dates'
+import { FUENTES_DESDE, noAntesDeFuentes } from '@/lib/fuentes/desde'
 import type { FilaFuente, InformeFuentes } from '@/lib/fuentes/informe'
 import { money, pct } from '@/components/admin/tablero/formato'
 
@@ -59,8 +60,11 @@ function Tabla({ filas, detalle = false }: { filas: FilaFuente[]; detalle?: bool
 
 /** Qué fuente trae más leads y cuál convierte más, sobre los leads que entraron en el período. */
 export default function FuentesView() {
-  const [desde, setDesde] = useState(addDaysStrAR(-89))
-  const [hasta, setHasta] = useState(todayStrAR())
+  // Lo escrito a mano puede quedar fuera de rango hasta salir del campo: la consulta usa lo corregido
+  const [desdeEscrito, setDesde] = useState(noAntesDeFuentes(addDaysStrAR(-89)))
+  const [hastaEscrito, setHasta] = useState(noAntesDeFuentes(todayStrAR()))
+  const desde = noAntesDeFuentes(desdeEscrito)
+  const hasta = hastaEscrito < desde ? desde : hastaEscrito
 
   const { data, isLoading, error } = useQuery<InformeFuentes>({
     queryKey: ['admin-fuentes', desde, hasta],
@@ -84,9 +88,11 @@ export default function FuentesView() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <input type="date" value={desde} max={hasta} aria-label="Desde" className={inputCls}
+            <input type="date" value={desdeEscrito} min={FUENTES_DESDE} max={hasta} aria-label="Desde" className={inputCls}
+              onBlur={() => setDesde(desde)}
               onChange={(e) => e.target.value && setDesde(e.target.value)} />
-            <input type="date" value={hasta} min={desde} aria-label="Hasta" className={inputCls}
+            <input type="date" value={hastaEscrito} min={desde} aria-label="Hasta" className={inputCls}
+              onBlur={() => setHasta(hasta)}
               onChange={(e) => e.target.value && setHasta(e.target.value)} />
           </div>
         </div>
@@ -99,14 +105,14 @@ export default function FuentesView() {
           </div>
         ) : data.fuentes.length === 0 ? (
           <div className="bg-card border border-border rounded-lg p-6 text-center text-sm text-muted-foreground">
-            No entraron leads en este período.
+            Todavía no entraron leads en este período. El informe cuenta desde el {formatFechaAR(FUENTES_DESDE)}.
           </div>
         ) : (
           <>
             <section className="bg-card border border-border rounded-lg p-4">
               <Tabla filas={data.fuentes} />
               <p className="text-xs text-muted-foreground mt-3">
-                &quot;Sin identificar&quot; son leads que entraron antes de guardar el origen. &quot;Pocos datos&quot;: menos de{' '}
+                &quot;Sin identificar&quot; son leads de los que no se pudo saber de dónde vinieron. &quot;Pocos datos&quot;: menos de{' '}
                 {MINIMO_CONFIABLE} leads, el porcentaje todavía no alcanza para comparar.
               </p>
             </section>

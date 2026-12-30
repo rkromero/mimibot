@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth'
 import { requireAdmin } from '@/lib/authz'
 import { parseFechaAR } from '@/lib/dates'
 import { toApiError } from '@/lib/errors'
+import { noAntesDeFuentes } from '@/lib/fuentes/desde'
 import { informeFuentes } from '@/lib/fuentes/informe'
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => !Number.isNaN(Date.parse(v)))
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
     if (!q.success) return NextResponse.json({ error: 'Período inválido' }, { status: 400 })
 
     const hasta = new Date(parseFechaAR(q.data.hasta).getTime() + 86_400_000)
-    return NextResponse.json({ data: await informeFuentes(parseFechaAR(q.data.desde), hasta) })
+    return NextResponse.json({ data: await informeFuentes(parseFechaAR(noAntesDeFuentes(q.data.desde)), hasta) })
   } catch (err) {
     const { message, status } = toApiError(err)
     return NextResponse.json({ error: message }, { status })
