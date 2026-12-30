@@ -5,10 +5,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, List, Plus, Video } from 'lucide-react'
 import type { Session } from 'next-auth'
 import type { RespuestaReuniones, Reunion } from '@/app/api/admin/reuniones/route'
+import AgendarModal from './AgendarModal'
 import Calendario from './Calendario'
 import CancelarReunionModal from './CancelarReunionModal'
 import { botonCls, botonPrincipalCls } from './Modal'
-import NuevaReunionModal from './NuevaReunionModal'
 import { useToast } from '@/components/shared/ToastProvider'
 import LeadPanel from '@/components/lead/LeadPanel'
 import { addDaysStrAR, fechaISO_AR, formatFechaHoraAR, todayStrAR } from '@/lib/dates'
@@ -51,9 +51,10 @@ type PropsFila = {
   proxima: boolean
   onLead: (id: string) => void
   onCancelar: (r: Reunion) => void
+  onCambiar: (r: Reunion) => void
 }
 
-function Fila({ r, antes, proxima, onLead, onCancelar }: PropsFila) {
+function Fila({ r, antes, proxima, onLead, onCancelar, onCambiar }: PropsFila) {
   const cancelada = r.estado === 'cancelada'
   return (
     <li className="flex flex-wrap items-start gap-x-4 gap-y-2 p-4 border-t border-border/60 first:border-t-0">
@@ -78,11 +79,7 @@ function Fila({ r, antes, proxima, onLead, onCancelar }: PropsFila) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {proxima && <button type="button" onClick={() => onCancelar(r)} className={botonCls}>Cancelar</button>}
-        {proxima && r.reprogramar && (
-          <a href={r.reprogramar} target="_blank" rel="noopener noreferrer" title="Se abre Calendly para elegir otro horario" className={botonCls}>
-            Reprogramar
-          </a>
-        )}
+        {proxima && <button type="button" onClick={() => onCambiar(r)} className={botonCls}>Reprogramar</button>}
         {r.leadId && <button type="button" onClick={() => onLead(r.leadId!)} className={botonCls}>Ver lead</button>}
         {!cancelada && r.meet && (
           <a href={r.meet} target="_blank" rel="noopener noreferrer"
@@ -101,6 +98,7 @@ export default function ReunionesView({ user }: { user: Session['user'] }) {
   const [leadAbierto, setLeadAbierto] = useState<string | null>(null)
   const [nueva, setNueva] = useState(false)
   const [aCancelar, setACancelar] = useState<Reunion | null>(null)
+  const [aCambiar, setACambiar] = useState<Reunion | null>(null)
   const [formato, setFormato] = useState<Formato>('calendario')
   const [dia, setDia] = useState(todayStrAR())
   const [mes, setMes] = useState(todayStrAR().slice(0, 7))
@@ -130,10 +128,11 @@ export default function ReunionesView({ user }: { user: Session['user'] }) {
     staleTime: 30_000,
   })
 
-  const listo = (mensaje: string) => {
+  const listo = (mensaje: string, tipo: 'success' | 'error' = 'success') => {
     setNueva(false)
     setACancelar(null)
-    toast.success(mensaje)
+    setACambiar(null)
+    toast[tipo](mensaje)
     void queryClient.invalidateQueries({ queryKey: ['admin-reuniones'] })
   }
 
@@ -160,7 +159,7 @@ export default function ReunionesView({ user }: { user: Session['user'] }) {
       <h2 className="text-sm font-semibold text-foreground mb-2">{tituloDia(d)}</h2>
       <ul className="bg-card border border-border rounded-lg">
         {reuniones.map((r) => (
-          <Fila key={r.uri} r={r} proxima={vistaDe(r, Date.now()) === 'proximas'} onLead={setLeadAbierto} onCancelar={setACancelar}
+          <Fila key={r.uri} r={r} proxima={vistaDe(r, Date.now()) === 'proximas'} onLead={setLeadAbierto} onCancelar={setACancelar} onCambiar={setACambiar}
             antes={(r.anteriorUri && inicioDe.get(r.anteriorUri)) || null} />
         ))}
         {reuniones.length === 0 && <li className="p-4 text-sm text-muted-foreground">No hay reuniones este día.</li>}
@@ -235,7 +234,12 @@ export default function ReunionesView({ user }: { user: Session['user'] }) {
           </>
         )}
       </div>
-      {nueva && <NuevaReunionModal onClose={() => setNueva(false)} onListo={() => listo('Reunión agendada')} />}
+      {nueva && <AgendarModal onClose={() => setNueva(false)} onListo={() => listo('Reunión agendada')} />}
+      {aCambiar && (
+        <AgendarModal cambiar={aCambiar} onClose={() => setACambiar(null)} onListo={(anteriorCancelada) => (anteriorCancelada
+          ? listo('Horario cambiado')
+          : listo('La reunión nueva quedó agendada, pero la anterior no se pudo cancelar. Cancelala desde acá.', 'error'))} />
+      )}
       {aCancelar && <CancelarReunionModal r={aCancelar} onClose={() => setACancelar(null)} onListo={() => listo('Reunión cancelada')} />}
       {leadAbierto && <LeadPanel leadId={leadAbierto} user={user} onClose={() => setLeadAbierto(null)} />}
     </div>

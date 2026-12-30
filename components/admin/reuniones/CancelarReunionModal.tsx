@@ -10,7 +10,7 @@ export default function CancelarReunionModal({ r, onClose, onListo }: { r: Reuni
   const [motivo, setMotivo] = useState('')
   const cancelar = useMutation({
     mutationFn: () => enviar('/api/admin/reuniones/cancelar', { eventoId: r.eventoId, motivo }),
-    onSuccess: onListo,
+    onSuccess: () => onListo(),
   })
 
   return (

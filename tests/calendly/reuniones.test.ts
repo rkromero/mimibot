@@ -155,6 +155,53 @@ describe('crear y cancelar', () => {
     expect(enviado()).toEqual({ ruta: '/scheduled_events/abc/cancellation', cuerpo: { reason: 'Feriado' } })
   })
 
+  describe('cambiar el horario', () => {
+    const cambio = { eventoId: '1', uri: 'inv/ana', inicio: '2027-01-07T13:30:00.000Z', respuestas: nueva.respuestas }
+    const cambiar = async (cuerpo: unknown) => (await import('@/app/api/admin/reuniones/reprogramar/route')).POST(post(cuerpo))
+    const posts = () => mockFetch.mock.calls.filter(([, i]) => i?.method === 'POST')
+      .map(([u, i]) => [u.pathname, JSON.parse(i!.body as string)] as const)
+
+    it('agenda la nueva con los datos de la anterior y después cancela la vieja', async () => {
+      respuestas['/scheduled_events/1/cancellation'] = {}
+      expect(await (await cambiar(cambio)).json()).toEqual({ data: { anteriorCancelada: true } })
+      const [crear, cancelar] = posts()
+      expect(crear).toMatchObject(['/invitees', {
+        start_time: cambio.inicio, invitee: { name: 'ana', email: 'X@Y.com' },
+        tracking: { utm_source: 'crm', utm_term: 'inv/ana', utm_content: 'lead-1' },
+      }])
+      expect(cancelar![0]).toBe('/scheduled_events/1/cancellation')
+      expect(cancelar![1].reason).toContain('07/01/2027 10:30')
+    })
+
+    it('si la nueva no se puede agendar, no cancela la anterior', async () => {
+      delete respuestas['/invitees']
+      expect((await cambiar(cambio)).status).toBe(502)
+      expect(posts().map(([ruta]) => ruta)).toEqual(['/invitees'])
+    })
+
+    it('avisa si la anterior quedó sin cancelar', async () => {
+      expect(await (await cambiar(cambio)).json()).toEqual({ data: { anteriorCancelada: false } })
+    })
+
+    it('no toca nada si la reserva ya no está activa o no es admin', async () => {
+      expect((await cambiar({ ...cambio, eventoId: '2', uri: 'inv/beto' })).status).toBe(409)
+      mockAuth.mockResolvedValue({ user: { id: 'u', role: 'agent' } })
+      expect((await cambiar(cambio)).status).toBe(403)
+      expect(posts()).toEqual([])
+    })
+
+    it('la anterior figura como reprogramada, no como cancelada', async () => {
+      respuestas['/scheduled_events/1/invitees'] = { collection: [
+        invitado('ana', { tracking: { utm_source: 'crm', utm_term: 'inv/beto' } }),
+      ] }
+      const { listarReservas } = await import('@/lib/calendly/api')
+      const r = await listarReservas(new Date(0), new Date(1))
+      expect(r.map((x) => [x.nombre, x.estado, x.anteriorUri])).toEqual([
+        ['ana', 'activa', 'inv/beto'], ['beto', 'reprogramada', null], ['caro', 'reprogramada', null],
+      ])
+    })
+  })
+
   it('con datos inválidos o sin ser admin no llega a Calendly', async () => {
     const crear = (await import('@/app/api/admin/reuniones/route')).POST
     const cancelar = (await import('@/app/api/admin/reuniones/cancelar/route')).POST

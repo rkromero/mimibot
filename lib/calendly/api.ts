@@ -44,11 +44,12 @@ const invitadosSchema = z.object({
     email: z.string().nullish(),
     rescheduled: z.boolean().nullish(),
     old_invitee: z.string().nullish(),
-    reschedule_url: z.string().nullish(),
     questions_and_answers: z
       .array(z.object({ question: z.string().nullish(), answer: z.string().nullish() }))
       .nullish(),
-    tracking: z.object({ utm_content: z.string().nullish(), utm_source: z.string().nullish() }).nullish(),
+    tracking: z.object({
+      utm_content: z.string().nullish(), utm_source: z.string().nullish(), utm_term: z.string().nullish(),
+    }).nullish(),
     cancellation: z.object({ reason: z.string().nullish(), canceler_type: z.string().nullish() }).nullish(),
   })),
 })
@@ -74,8 +75,6 @@ export type Reserva = {
   anteriorUri: string | null
   motivo: string | null
   canceloElEquipo: boolean
-  /** Página de Calendly para elegir otro horario: la API no permite cambiarlo. */
-  reprogramar: string | null
   /** La cargó el equipo desde el CRM. */
   desdeCrm: boolean
 }
@@ -87,6 +86,9 @@ export type NuevaReunion = {
   nombre: string
   email: string
   respuestas: { pregunta: string; respuesta: string; posicion: number }[]
+  /** Reserva a la que reemplaza, si es un cambio de horario. */
+  anteriorUri?: string
+  leadId?: string
 }
 
 const LINK_AGENDA = 'https://calendly.com/alipro/reunion'
@@ -144,6 +146,7 @@ async function invitadosDe(evento: Evento): Promise<Invitado[]> {
 const linkSeguro = (url: string | null | undefined) => (url && /^https:\/\//i.test(url) ? url : null)
 
 function aReserva(evento: Evento, i: Invitado): Reserva {
+  const desdeCrm = i.tracking?.utm_source === ORIGEN_CRM
   const activa = evento.status === 'active' && i.status === 'active'
   return {
     uri: i.uri,
@@ -157,11 +160,10 @@ function aReserva(evento: Evento, i: Invitado): Reserva {
     respuestas: (i.questions_and_answers ?? []).flatMap((q) =>
       q.answer?.trim() ? [{ pregunta: q.question?.trim() ?? '', respuesta: q.answer.trim() }] : []),
     leadId: i.tracking?.utm_content ?? null,
-    anteriorUri: i.old_invitee ?? null,
+    anteriorUri: i.old_invitee ?? (desdeCrm ? i.tracking?.utm_term : null) ?? null,
     motivo: i.cancellation?.reason?.trim() || null,
     canceloElEquipo: i.cancellation?.canceler_type === 'host',
-    reprogramar: linkSeguro(i.reschedule_url),
-    desdeCrm: i.tracking?.utm_source === ORIGEN_CRM,
+    desdeCrm,
   }
 }
 
@@ -191,7 +193,18 @@ export async function listarReservas(desde: Date, hasta: Date): Promise<Reserva[
     const invitados = await Promise.all(lote.map(invitadosDe))
     lote.forEach((evento, k) => reservas.push(...invitados[k]!.map((i) => aReserva(evento, i))))
   }
-  return reservas
+  // Las que se cambian desde el CRM figuran en Calendly como canceladas
+  const reemplazadas = new Set(reservas.map((r) => r.anteriorUri))
+  return reservas.map((r) => (r.estado === 'cancelada' && reemplazadas.has(r.uri) ? { ...r, estado: 'reprogramada' } : r))
+}
+
+/** La reserva activa de una persona en un evento. */
+export async function buscarReserva(eventoId: string, uri: string): Promise<{ nombre: string; email: string } | null> {
+  const { collection } = invitadosSchema.parse(
+    await pedir(`/scheduled_events/${encodeURIComponent(eventoId)}/invitees`, { count: '100' }),
+  )
+  const i = collection.find((x) => x.uri === uri && x.status === 'active')
+  return i?.email ? { nombre: i.name?.trim() || i.email, email: i.email } : null
 }
 
 const tiposSchema = z.object({
@@ -249,7 +262,11 @@ export async function crearReunion(r: NuevaReunion): Promise<void> {
     invitee: { name: r.nombre, email: r.email, timezone: 'America/Argentina/Buenos_Aires' },
     ...(lugar && { location: { kind: lugar } }),
     questions_and_answers: r.respuestas.map((q) => ({ question: q.pregunta, answer: q.respuesta, position: q.posicion })),
-    tracking: { utm_source: ORIGEN_CRM },
+    tracking: {
+      utm_source: ORIGEN_CRM,
+      ...(r.anteriorUri && { utm_term: r.anteriorUri }),
+      ...(r.leadId && { utm_content: r.leadId }),
+    },
   })
 }
 

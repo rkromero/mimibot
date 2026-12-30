@@ -2,8 +2,15 @@ import { NextResponse } from 'next/server'
 import { toApiError } from '@/lib/errors'
 import { CalendlyError } from './api'
 
+type Propios = Partial<Record<number | 'timeout', string>>
+
+export const ERRORES_AL_AGENDAR: Propios = {
+  400: 'Calendly no aceptó la reunión. Puede que ese horario ya se haya ocupado: elegí otro.',
+  timeout: 'Calendly no respondió a tiempo. Antes de probar de nuevo, fijate si la reunión ya aparece en la lista.',
+}
+
 /** Qué le decimos a la persona según lo que contestó Calendly. `propio` pisa el mensaje de un estado. */
-export function respuestaError(err: unknown, propio: Partial<Record<number | 'timeout', string>> = {}): NextResponse {
+export function respuestaError(err: unknown, propio: Propios = {}): NextResponse {
   if (err instanceof Error && err.name === 'TimeoutError') {
     console.error('[calendly]', err)
     return NextResponse.json({ error: propio.timeout ?? 'Calendly no responde. Probá de nuevo en un minuto.' }, { status: 502 })

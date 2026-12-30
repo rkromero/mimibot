@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { requireAdmin } from '@/lib/authz'
 import { calendlyConectado, crearReunion, listarReservas, type Reserva } from '@/lib/calendly/api'
-import { respuestaError } from '@/lib/calendly/respuesta-error'
+import { ERRORES_AL_AGENDAR, respuestaError } from '@/lib/calendly/respuesta-error'
+import { respuestasSchema } from '@/lib/calendly/respuestas-schema'
 import { leadsDeReservas, sincronizarReservas } from '@/lib/leads/reunion'
 
 const DIA_MS = 86_400_000
@@ -36,11 +37,7 @@ const nuevaSchema = z.object({
   inicio: z.string().datetime(),
   nombre: z.string().trim().min(1).max(200),
   email: z.string().trim().email().max(200),
-  respuestas: z.array(z.object({
-    pregunta: z.string().max(500),
-    respuesta: z.string().trim().min(1).max(2000),
-    posicion: z.number().int().min(0),
-  })).max(10),
+  respuestas: respuestasSchema,
 })
 
 /** POST /api/admin/reuniones — agenda una reunión en Calendly (solo admin). */
@@ -55,9 +52,6 @@ export async function POST(req: NextRequest) {
     await crearReunion(datos.data)
     return NextResponse.json({ data: { ok: true } }, { status: 201 })
   } catch (err) {
-    return respuestaError(err, {
-      400: 'Calendly no aceptó la reunión. Puede que ese horario ya se haya ocupado: elegí otro.',
-      timeout: 'Calendly no respondió a tiempo. Antes de probar de nuevo, fijate si la reunión ya aparece en la lista.',
-    })
+    return respuestaError(err, ERRORES_AL_AGENDAR)
   }
 }

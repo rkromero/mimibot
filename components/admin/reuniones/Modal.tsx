@@ -38,10 +38,10 @@ export const botonCls =
 export const botonPrincipalCls =
   'px-3 py-1.5 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:opacity-90 transition-opacity disabled:opacity-50'
 
-/** POST que devuelve el mensaje de error del servidor. */
-export async function enviar(url: string, cuerpo: unknown): Promise<void> {
+/** POST: devuelve `data`, o falla con el mensaje de error del servidor. */
+export async function enviar<T = unknown>(url: string, cuerpo: unknown): Promise<T> {
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) })
-  if (res.ok) return
-  const json = await res.json().catch(() => ({})) as { error?: string }
+  const json = await res.json().catch(() => ({})) as { data?: T; error?: string }
+  if (res.ok) return json.data as T
   throw new Error(json.error ?? 'No se pudo completar. Probá de nuevo.')
 }
