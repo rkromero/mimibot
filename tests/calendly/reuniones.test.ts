@@ -1,4 +1,5 @@
 /** Lectura de reservas (lib/calendly/api.ts) y GET /api/admin/reuniones. */
+import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockAuth } = vi.hoisted(() => ({ mockAuth: vi.fn() }))
@@ -16,7 +17,7 @@ const evento = (id: string, extra = {}) => ({
 const invitado = (nombre: string, extra = {}) => ({ uri: `inv/${nombre}`, status: 'active', name: nombre, email: 'X@Y.com', ...extra })
 
 let respuestas: Record<string, unknown>
-const mockFetch = vi.fn(async (url: URL) => {
+const mockFetch = vi.fn(async (url: URL, _init?: RequestInit) => {
   const clave = url.pathname + (url.searchParams.get('page_token') ?? '')
   return clave in respuestas ? Response.json(respuestas[clave]) : new Response('{}', { status: 401 })
 })
@@ -88,9 +89,61 @@ describe('GET /api/admin/reuniones', () => {
     expect((await res.json()).error).toMatch(/rechazó la clave/)
   })
 
+  it('un permiso que falta no se confunde con una clave rechazada', async () => {
+    mockFetch.mockResolvedValueOnce(new Response('{}', { status: 403 }))
+    expect((await (await pedir()).json()).error).toMatch(/no tiene permiso/)
+  })
+
   it('solo admin', async () => {
     mockAuth.mockResolvedValue({ user: { id: 'u', role: 'gerente' } })
     expect((await pedir()).status).toBe(403)
+    expect(mockFetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('crear y cancelar', () => {
+  const post = (cuerpo: unknown) => new NextRequest('http://x', { method: 'POST', body: JSON.stringify(cuerpo) })
+  const nueva = {
+    inicio: '2027-01-06T13:00:00.000Z', nombre: 'Ana', email: 'ana@ejemplo.com',
+    respuestas: [{ pregunta: 'WhatsApp', respuesta: '11', posicion: 1 }],
+  }
+  const enviado = () => {
+    const [url, init] = mockFetch.mock.calls.find(([, i]) => i?.method === 'POST')!
+    return { ruta: url.pathname, cuerpo: JSON.parse(init!.body as string) }
+  }
+  beforeEach(() => {
+    respuestas['/event_types'] = { collection: [
+      { uri: 'tipo/otra', scheduling_url: 'https://calendly.com/alipro/otra' },
+      { uri: 'tipo/reunion', scheduling_url: 'https://calendly.com/alipro/reunion', locations: [{ kind: 'google_conference' }] },
+    ] }
+    respuestas['/invitees'] = {}
+    respuestas['/scheduled_events/abc/cancellation'] = {}
+  })
+
+  it('agenda en la reunión del link público, con el lugar que ella define', async () => {
+    const { POST } = await import('@/app/api/admin/reuniones/route')
+    expect((await POST(post(nueva))).status).toBe(201)
+    expect(enviado()).toMatchObject({ ruta: '/invitees', cuerpo: {
+      event_type: 'tipo/reunion', start_time: nueva.inicio, location: { kind: 'google_conference' },
+      invitee: { name: 'Ana', email: 'ana@ejemplo.com' }, tracking: { utm_source: 'crm' },
+      questions_and_answers: [{ question: 'WhatsApp', answer: '11', position: 1 }],
+    } })
+  })
+
+  it('cancela con el motivo', async () => {
+    const { POST } = await import('@/app/api/admin/reuniones/cancelar/route')
+    expect((await POST(post({ eventoId: 'abc', motivo: 'Feriado' }))).status).toBe(200)
+    expect(enviado()).toEqual({ ruta: '/scheduled_events/abc/cancellation', cuerpo: { reason: 'Feriado' } })
+  })
+
+  it('con datos inválidos o sin ser admin no llega a Calendly', async () => {
+    const crear = (await import('@/app/api/admin/reuniones/route')).POST
+    const cancelar = (await import('@/app/api/admin/reuniones/cancelar/route')).POST
+    expect((await crear(post({ ...nueva, email: 'x' }))).status).toBe(400)
+    expect((await cancelar(post({ eventoId: '../users/me' }))).status).toBe(400)
+    mockAuth.mockResolvedValue({ user: { id: 'u', role: 'agent' } })
+    expect((await crear(post(nueva))).status).toBe(403)
+    expect((await cancelar(post({ eventoId: 'abc' }))).status).toBe(403)
     expect(mockFetch).not.toHaveBeenCalled()
   })
 })

@@ -94,12 +94,14 @@ async function crearLeadDesdeReserva(p: Reserva): Promise<Lead | null> {
     stageId: etapa.id,
     assignedTo: await assignLeadByRule(),
     source: 'manual',
-    notes: ['Reservó una reunión directo en Calendly, sin pasar por el formulario.', proyecto].filter(Boolean).join('\n\n'),
-    customFields: { canal_origen: 'Calendly directo' },
+    notes: [p.desdeCrm
+      ? 'Reunión cargada desde el CRM.'
+      : 'Reservó una reunión directo en Calendly, sin pasar por el formulario.', proyecto].filter(Boolean).join('\n\n'),
+    customFields: p.desdeCrm ? {} : { canal_origen: 'Calendly directo' },
     botEnabled: true,
   }).returning()
   await db.insert(activityLog).values({ leadId: lead!.id, action: 'lead_created', metadata: { source: 'calendly' } })
-  await agregarTagALead(lead!.id, TAG_POR_CANAL['Calendly directo'])
+  if (!p.desdeCrm) await agregarTagALead(lead!.id, TAG_POR_CANAL['Calendly directo'])
   if (phone) await asegurarConversacionLead(lead!.id, phone)
   return lead!
 }

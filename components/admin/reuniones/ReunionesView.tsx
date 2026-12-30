@@ -1,10 +1,14 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, Video } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { CalendarDays, Plus, Video } from 'lucide-react'
 import type { Session } from 'next-auth'
 import type { RespuestaReuniones, Reunion } from '@/app/api/admin/reuniones/route'
+import CancelarReunionModal from './CancelarReunionModal'
+import { botonCls, botonPrincipalCls } from './Modal'
+import NuevaReunionModal from './NuevaReunionModal'
+import { useToast } from '@/components/shared/ToastProvider'
 import LeadPanel from '@/components/lead/LeadPanel'
 import { addDaysStrAR, fechaISO_AR, formatFechaHoraAR, todayStrAR } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -32,7 +36,15 @@ function tituloDia(dia: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
-function Fila({ r, antes, onLead }: { r: Reunion; antes: string | null; onLead: (id: string) => void }) {
+type PropsFila = {
+  r: Reunion
+  antes: string | null
+  proxima: boolean
+  onLead: (id: string) => void
+  onCancelar: (r: Reunion) => void
+}
+
+function Fila({ r, antes, proxima, onLead, onCancelar }: PropsFila) {
   const cancelada = r.estado === 'cancelada'
   return (
     <li className="flex flex-wrap items-start gap-x-4 gap-y-2 p-4 border-t border-border/60 first:border-t-0">
@@ -55,16 +67,17 @@ function Fila({ r, antes, onLead }: { r: Reunion; antes: string | null; onLead: 
           </p>
         )}
       </div>
-      <div className="flex items-center gap-2">
-        {r.leadId && (
-          <button type="button" onClick={() => onLead(r.leadId!)}
-            className="px-3 py-1.5 text-sm rounded-md border border-border hover:bg-accent transition-colors">
-            Ver lead
-          </button>
+      <div className="flex flex-wrap items-center gap-2">
+        {proxima && <button type="button" onClick={() => onCancelar(r)} className={botonCls}>Cancelar</button>}
+        {proxima && r.reprogramar && (
+          <a href={r.reprogramar} target="_blank" rel="noopener noreferrer" title="Se abre Calendly para elegir otro horario" className={botonCls}>
+            Reprogramar
+          </a>
         )}
+        {r.leadId && <button type="button" onClick={() => onLead(r.leadId!)} className={botonCls}>Ver lead</button>}
         {!cancelada && r.meet && (
           <a href={r.meet} target="_blank" rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:opacity-90 transition-opacity">
+            className={cn(botonPrincipalCls, 'inline-flex items-center gap-1.5')}>
             <Video size={15} /> Abrir Meet
           </a>
         )}
@@ -77,6 +90,10 @@ function Fila({ r, antes, onLead }: { r: Reunion; antes: string | null; onLead: 
 export default function ReunionesView({ user }: { user: Session['user'] }) {
   const [vista, setVista] = useState<Vista>('proximas')
   const [leadAbierto, setLeadAbierto] = useState<string | null>(null)
+  const [nueva, setNueva] = useState(false)
+  const [aCancelar, setACancelar] = useState<Reunion | null>(null)
+  const queryClient = useQueryClient()
+  const toast = useToast()
 
   const { data, isLoading, error } = useQuery<RespuestaReuniones>({
     queryKey: ['admin-reuniones'],
@@ -89,6 +106,13 @@ export default function ReunionesView({ user }: { user: Session['user'] }) {
     refetchInterval: 60_000,
     staleTime: 30_000,
   })
+
+  const listo = (mensaje: string) => {
+    setNueva(false)
+    setACancelar(null)
+    toast.success(mensaje)
+    void queryClient.invalidateQueries({ queryKey: ['admin-reuniones'] })
+  }
 
   const { porVista, inicioDe } = useMemo(() => {
     const ahora = Date.now()
@@ -106,11 +130,18 @@ export default function ReunionesView({ user }: { user: Session['user'] }) {
   return (
     <div className="w-full h-full overflow-y-auto">
       <div className="p-4 md:p-6 pb-24 md:pb-6 max-w-4xl mx-auto space-y-4">
-        <div>
-          <h1 className="text-xl font-semibold text-foreground">Reuniones</h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Lo que se agenda, se cancela o cambia de horario en Calendly. Hora de Argentina.
-          </p>
+        <div className="flex items-start justify-between flex-wrap gap-3">
+          <div>
+            <h1 className="text-xl font-semibold text-foreground">Reuniones</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Lo que se agenda, se cancela o cambia de horario en Calendly. Hora de Argentina.
+            </p>
+          </div>
+          {data?.conectado && (
+            <button type="button" onClick={() => setNueva(true)} className={cn(botonPrincipalCls, 'inline-flex items-center gap-1.5')}>
+              <Plus size={15} /> Nueva reunión
+            </button>
+          )}
         </div>
 
         {isLoading ? (
@@ -144,7 +175,7 @@ export default function ReunionesView({ user }: { user: Session['user'] }) {
                 <h2 className="text-sm font-semibold text-foreground mb-2">{tituloDia(dia)}</h2>
                 <ul className="bg-card border border-border rounded-lg">
                   {porVista[vista].filter((r) => fechaISO_AR(r.inicio) === dia).map((r) => (
-                    <Fila key={r.uri} r={r} onLead={setLeadAbierto}
+                    <Fila key={r.uri} r={r} proxima={vista === 'proximas'} onLead={setLeadAbierto} onCancelar={setACancelar}
                       antes={(r.anteriorUri && inicioDe.get(r.anteriorUri)) || null} />
                   ))}
                 </ul>
@@ -153,6 +184,8 @@ export default function ReunionesView({ user }: { user: Session['user'] }) {
           </>
         )}
       </div>
+      {nueva && <NuevaReunionModal onClose={() => setNueva(false)} onListo={() => listo('Reunión agendada')} />}
+      {aCancelar && <CancelarReunionModal r={aCancelar} onClose={() => setACancelar(null)} onListo={() => listo('Reunión cancelada')} />}
       {leadAbierto && <LeadPanel leadId={leadAbierto} user={user} onClose={() => setLeadAbierto(null)} />}
     </div>
   )
