@@ -27,6 +27,7 @@ import {
   detectarPedidoMedios,
   detectarPedidoReunion,
   extraerSenales,
+  identificarLinkReunion,
   reemplazarPlazoPropuesta,
 } from './bot-reglas'
 import { elegirMedios, enviarMediosBot, listarMediosActivos, type MedioGaleria } from './bot-media'
@@ -137,11 +138,11 @@ export async function processBotTurn(params: {
       800,
     )
     if (response.stop_reason === 'max_tokens') console.warn('[bot] respuesta cortada por max_tokens', response.usage)
-    claudeResponse = response.content
+    claudeResponse = identificarLinkReunion(response.content
       .filter((b) => b.type === 'text')
       .map((b) => b.text)
       .join('')
-      .trim()
+      .trim(), leadId)
   } catch (err) {
     // Claude falló: no se responde, pero el equipo se entera (nota + push).
     console.error('[bot] Claude error:', err)

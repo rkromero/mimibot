@@ -11,6 +11,7 @@ import {
   detectarPedidoReunion,
   pideReunionAgendable,
   LINK_REUNION,
+  identificarLinkReunion,
   elegirMedios,
   extraerSenales,
   reemplazarPlazoPropuesta,
@@ -96,6 +97,18 @@ describe('pideReunionAgendable', () => {
 
   it.each(['me pueden llamar?', 'quisiera visitar la planta', 'quiero 300 alfajores', null])('no con "%s"', (t) => {
     expect(pideReunionAgendable(t)).toBe(false)
+  })
+})
+
+describe('identificarLinkReunion', () => {
+  const con = `${LINK_REUNION}?utm_content=L1`
+  it('agrega el lead al link y no toca el resto', () => {
+    expect(identificarLinkReunion(`Elegí acá: ${LINK_REUNION}. Dale?`, 'L1')).toBe(`Elegí acá: ${con}. Dale?`)
+    expect(identificarLinkReunion(`${LINK_REUNION}/`, 'L1')).toBe(con)
+    expect(identificarLinkReunion('Sin link', 'L1')).toBe('Sin link')
+  })
+  it('corrige un id viejo o mal copiado', () => {
+    expect(identificarLinkReunion(`${LINK_REUNION}?utm_content=otro-id`, 'L1')).toBe(con)
   })
 })
 

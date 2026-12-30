@@ -89,7 +89,7 @@ import { sendTextMessage, sendMediaMessage } from '@/lib/whatsapp/client'
 import { enviarPushAUsuarios } from '@/lib/push/web-push'
 import { processBotTurn } from '@/lib/claude/bot'
 import { procesarTurnoPostPropuesta } from '@/lib/claude/bot-post-propuesta'
-import { RESPUESTA_LINK_REUNION, RESPUESTA_PIDE_REUNION } from '@/lib/claude/bot-handoff'
+import { RESPUESTA_PIDE_REUNION } from '@/lib/claude/bot-handoff'
 
 const mockFindLead = db.query.leads.findFirst as ReturnType<typeof vi.fn>
 const mockFindConfig = db.query.botConfig.findFirst as ReturnType<typeof vi.fn>
@@ -563,8 +563,8 @@ describe('processBotTurn', () => {
 
     expect(mockClaudeCreate).not.toHaveBeenCalled()
     expect(mockSendText).toHaveBeenCalledOnce()
-    expect(mockSendText).toHaveBeenCalledWith('+5491123456789', RESPUESTA_LINK_REUNION)
-    expect(RESPUESTA_LINK_REUNION).toContain('https://calendly.com/alipro/reunion')
+    expect(mockSendText).toHaveBeenCalledWith(
+      '+5491123456789', expect.stringMatching(/^¡Dale!.*https:\/\/calendly\.com\/alipro\/reunion\?utm_content=\S+$/))
     expect(tagAgregado(inserts(), 'pide-reunion')).toBeDefined()
   })
 

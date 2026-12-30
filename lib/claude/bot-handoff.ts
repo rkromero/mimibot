@@ -14,7 +14,7 @@ import { extraerEmpresa, extraerScore } from './bot-context'
 import { alertarEquipoBot, dejarNotaInternaBot } from './bot-alertas'
 import { crearPropuestaAutomatica, type ConfigPropuestaAutomatica } from './bot-propuesta'
 import { datosFormularioLead } from './bot-cotizacion'
-import { LINK_REUNION, pideReunionAgendable } from './bot-reglas'
+import { identificarLinkReunion, LINK_REUNION, pideReunionAgendable } from './bot-reglas'
 import type { LeadConContacto } from './bot'
 
 /** Respuesta fija cuando la persona pide que la llamen o una visita. */
@@ -22,7 +22,7 @@ export const RESPUESTA_PIDE_REUNION =
   '¡Dale! Le paso tu pedido a alguien del equipo para que te contacte y coordinen. Te escriben a la brevedad.'
 
 /** Respuesta fija cuando pide una reunión o videollamada: la agenda sola. */
-export const RESPUESTA_LINK_REUNION =
+const RESPUESTA_LINK_REUNION =
   `¡Dale! Elegí acá el día y el horario que te queden bien para la reunión: ${LINK_REUNION}`
 
 export async function qualifyAndAssign(
@@ -176,7 +176,7 @@ export async function derivarPorPedidoDeReunion(
   mensajeDelUsuario: string,
 ): Promise<void> {
   const conLink = pideReunionAgendable(mensajeDelUsuario)
-  const respuesta = conLink ? RESPUESTA_LINK_REUNION : RESPUESTA_PIDE_REUNION
+  const respuesta = conLink ? identificarLinkReunion(RESPUESTA_LINK_REUNION, lead.id) : RESPUESTA_PIDE_REUNION
   await db.insert(messages).values({
     conversationId,
     direction: 'outbound',

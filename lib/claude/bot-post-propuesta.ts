@@ -29,7 +29,7 @@ import { agregarTagALead, TAG_NUEVO_PEDIDO } from '@/lib/leads/tags'
 import { moverLeadAPedidoACargar } from '@/lib/leads/pedido-a-cargar'
 import { formatFechaAR } from '@/lib/dates'
 import { armarContextoLead, armarHistorialClaude, armarSeccionMedios } from './bot-context'
-import { armarSeccionDatosFijos, detectarPedidoMedios, extraerSenales } from './bot-reglas'
+import { armarSeccionDatosFijos, detectarPedidoMedios, extraerSenales, identificarLinkReunion } from './bot-reglas'
 import { elegirMedios, enviarMediosBot, listarMediosActivos, type MedioGaleria } from './bot-media'
 import { alertarEquipoBot, dejarNotaInternaBot } from './bot-alertas'
 import { apagarBotSistema, avisarFalloBot, botApagadoPorVendedor, cederAlVendedor, ultimaActivacionBot, vendedorEscribioDesde } from './bot-estado'
@@ -278,7 +278,7 @@ export async function procesarTurnoPostPropuesta(params: {
     return true
   }
 
-  const senales = extraerSenales(crudo)
+  const senales = extraerSenales(identificarLinkReunion(crudo, leadId))
   const post = extraerSenalesPostPropuesta(senales.texto)
 
   if (post.visible) {

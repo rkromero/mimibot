@@ -175,6 +175,16 @@ export const DIRECCION_FABRICA = 'José Ignacio de la Rosa 6276, Mataderos, CABA
 
 /** Agenda de Calendly para reunirse por videollamada. */
 export const LINK_REUNION = 'https://calendly.com/alipro/reunion'
+const RE_LINK_REUNION = /https:\/\/calendly\.com\/alipro\/reunion\b\/?(?:\?[\w=&%-]*)?/g
+
+/**
+ * Agrega el id del lead al link de la agenda: así la reserva se une a ese lead
+ * aunque la persona ponga otro mail (lib/leads/reunion.ts). Se hace sobre el
+ * texto final porque el modelo puede copiar mal el id.
+ */
+export function identificarLinkReunion(texto: string, leadId: string): string {
+  return texto.replace(RE_LINK_REUNION, `${LINK_REUNION}?utm_content=${leadId}`)
+}
 
 /** Productos que no se hacen por ahora, además de los que se cargan en Ajustes → Bot. */
 export const PRODUCTOS_EXCLUIDOS_FIJOS: readonly string[] = ['productos congelados']
