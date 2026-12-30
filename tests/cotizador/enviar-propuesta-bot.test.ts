@@ -8,9 +8,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const {
   mockFindPropuesta, mockFindConv, mockUpdate, mockInsert, mockExecute,
-  mockProgramar, mockOnPropuestaEnviada, mockSendMedia, mockUpload, mockPersist, mockPdf, mockActivarPost,
+  mockProgramar, mockOnPropuestaEnviada, mockSendMedia, mockUpload, mockPersist, mockPdf, mockActivarPost, mockArquetipo,
 } = vi.hoisted(() => ({
   mockActivarPost: vi.fn(),
+  mockArquetipo: vi.fn(),
   mockFindPropuesta: vi.fn(),
   mockFindConv: vi.fn(),
   mockUpdate: vi.fn(),
@@ -43,6 +44,7 @@ vi.mock('@/lib/whatsapp/client', () => ({ uploadMediaToMeta: mockUpload, sendMed
 vi.mock('@/lib/whatsapp/media', () => ({ persistOutboundMedia: mockPersist }))
 vi.mock('@/lib/followup/engine', () => ({ programarSeguimientoPropuesta: mockProgramar }))
 vi.mock('@/lib/leads/propuesta-enviada', () => ({ onPropuestaEnviada: mockOnPropuestaEnviada }))
+vi.mock('@/lib/leads/arquetipo.service', () => ({ identificarArquetipo: mockArquetipo }))
 vi.mock('@/lib/claude/bot-post-propuesta', () => ({ activarModoPostPropuesta: mockActivarPost }))
 
 import { enviarPropuestaDesdeBot } from '@/lib/cotizador/enviar-propuesta.service'
@@ -87,6 +89,8 @@ describe('enviarPropuestaDesdeBot', () => {
     expect(mockProgramar).toHaveBeenCalledWith('lead-1')
     // El bot sigue la charla después de la propuesta
     expect(mockActivarPost).toHaveBeenCalledWith('lead-1')
+    // Al salir la propuesta se identifica el arquetipo
+    expect(mockArquetipo).toHaveBeenCalledWith('lead-1')
   })
 
   it('sin conversación de WhatsApp lanza y no marca nada como enviado', async () => {

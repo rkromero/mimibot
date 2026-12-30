@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/db'
 import { leads, pipelineStages, activityLog, conversations, pedidos } from '@/db/schema'
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { updateLeadSchema } from '@/lib/validations/lead'
 import { canAccessLead } from '@/lib/authz'
 import { toApiError, NotFoundError } from '@/lib/errors'
@@ -110,6 +110,13 @@ export async function PATCH(
     if (parsed.data.cuit !== undefined) updates.cuit = parsed.data.cuit
     if (parsed.data.botEnabled !== undefined) updates.botEnabled = parsed.data.botEnabled
     if (parsed.data.customFields !== undefined) updates.customFields = parsed.data.customFields
+
+    if (parsed.data.arquetipo !== undefined) {
+      // Merge en la base: no pisa el resto de customFields. Lo elegido a mano no lo cambia el sistema.
+      updates.customFields = parsed.data.arquetipo === null
+        ? sql`${leads.customFields} - 'arquetipo' - 'arquetipoMotivo' - 'arquetipoPor'`
+        : sql`(${leads.customFields} - 'arquetipoMotivo') || ${JSON.stringify({ arquetipo: parsed.data.arquetipo, arquetipoPor: 'manual' })}::jsonb`
+    }
 
     // Si cambia de etapa, verificar si es terminal o isWon
     let newStageIsWon = false

@@ -43,6 +43,7 @@ export default function KanbanColumn({ stage, filters, onLeadClick, isTargetColu
       if (filters.recordatorio) params.set('recordatorio', filters.recordatorio)
       if (filters.muestra) params.set('muestra', filters.muestra)
       if (filters.canal) params.set('canal', filters.canal)
+      if (filters.arquetipo) params.set('arquetipo', filters.arquetipo)
       if (typeof pageParam === 'string') params.set('cursor', pageParam)
       const res = await fetch(`/api/leads?${params.toString()}`)
       if (!res.ok) throw new Error('Error al cargar leads')

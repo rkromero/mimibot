@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Search, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { CANALES } from '@/lib/leads/canal'
+import { ARQUETIPOS, CODIGOS_ARQUETIPO } from '@/lib/leads/arquetipo'
 import type { LeadFilters } from '@/lib/validations/lead'
 import type { Session } from 'next-auth'
 import type { User } from '@/types/db'
@@ -29,7 +30,7 @@ export default function PipelineFilters({ user, filters, onChange }: Props) {
   })
 
   const hasActiveFilters =
-    filters.agentId || filters.tagId || filters.source || filters.search || filters.recordatorio || filters.muestra || filters.canal
+    filters.agentId || filters.tagId || filters.source || filters.search || filters.recordatorio || filters.muestra || filters.canal || filters.arquetipo
 
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 py-1.5 min-h-11 bg-background">
@@ -105,6 +106,21 @@ export default function PipelineFilters({ user, filters, onChange }: Props) {
       >
         <option value="">Todos los canales</option>
         {CANALES.map((c) => <option key={c} value={c}>{c}</option>)}
+      </select>
+
+      {/* Filtro por arquetipo (tipo de cliente) */}
+      <select
+        value={filters.arquetipo ?? ''}
+        onChange={(e) => onChange({ ...filters, arquetipo: (e.target.value as LeadFilters['arquetipo']) || undefined })}
+        className={cn(
+          'py-1.5 pl-2.5 pr-7 text-sm rounded-md border',
+          'border-border bg-background text-foreground',
+          'focus:outline-none focus:ring-1 focus:ring-ring',
+        )}
+        aria-label="Filtrar por arquetipo"
+      >
+        <option value="">Todos los arquetipos</option>
+        {CODIGOS_ARQUETIPO.map((c) => <option key={c} value={c}>{ARQUETIPOS[c].nombre}</option>)}
       </select>
 
       {/* Filtro por recordatorio de llamada */}

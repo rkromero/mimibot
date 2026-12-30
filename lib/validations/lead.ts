@@ -1,4 +1,5 @@
 import { CANALES } from '@/lib/leads/canal'
+import { CODIGOS_ARQUETIPO } from '@/lib/leads/arquetipo'
 import { CODIGOS_MOTIVO_PERDIDA } from '@/lib/leads/motivos-perdida'
 import { RECORDATORIO_NOTA_MAX, esFechaDia } from '@/lib/leads/recordatorio'
 import { normalizeCuit } from '@/lib/validations/clientes'
@@ -49,6 +50,8 @@ export const updateLeadSchema = z.object({
   cuit: z.string().max(20).nullable().optional().transform(normalizeCuit),
   botEnabled: z.boolean().optional(),
   customFields: z.record(z.unknown()).optional(),
+  /** Corrección a mano del arquetipo; null lo borra (ver lib/leads/arquetipo.ts) */
+  arquetipo: z.enum(CODIGOS_ARQUETIPO).nullable().optional(),
   /** Al mover a Cerrado Perdido: por qué se pierde */
   motivoPerdida: z.enum(CODIGOS_MOTIVO_PERDIDA).optional(),
   motivoPerdidaDetalle: z.string().max(300).nullable().optional(),
@@ -189,6 +192,8 @@ export const leadFiltersSchema = z.object({
   muestra: z.enum(['sin_avisar']).optional(),
   /** De dónde vino el lead (customFields.canal_origen, ver lib/leads/canal.ts) */
   canal: z.enum(CANALES).optional(),
+  /** Tipo de cliente (customFields.arquetipo, ver lib/leads/arquetipo.ts) */
+  arquetipo: z.enum(CODIGOS_ARQUETIPO).optional(),
 })
 
 // ─── Recordatorio de llamada del lead ─────────────────────────────────────────

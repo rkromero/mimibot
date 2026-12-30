@@ -15,6 +15,7 @@ import { persistOutboundMedia } from '@/lib/whatsapp/media'
 import { programarSeguimientoPropuesta } from '@/lib/followup/engine'
 import { envioDisparaSeguimiento } from '@/lib/followup/propuesta'
 import { onPropuestaEnviada } from '@/lib/leads/propuesta-enviada'
+import { identificarArquetipo } from '@/lib/leads/arquetipo.service'
 import { activarModoPostPropuesta } from '@/lib/claude/bot-post-propuesta'
 import { enviarArchivoAlCliente, prepararEnvioAlCliente } from '@/lib/pedidos/enviar-archivo-cliente'
 
@@ -145,6 +146,8 @@ export async function registrarEnvioPropuesta(params: {
   void programarSeguimientoPropuesta(leadId).catch((err) => {
     console.error('[propuesta] no se pudo programar el seguimiento:', err)
   })
+  // Con la charla hasta acá se identifica qué tipo de cliente es (no espera ni lanza)
+  void identificarArquetipo(leadId)
   // El bot sigue la charla después de la propuesta (dudas, muestra, primer pedido)
   try {
     await activarModoPostPropuesta(leadId)
