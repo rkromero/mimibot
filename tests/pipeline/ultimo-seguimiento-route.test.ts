@@ -55,11 +55,11 @@ describe('GET (vista previa)', () => {
   })
 
   it('disponible: devuelve el texto armado y cuándo cierra', async () => {
-    mockPreparar.mockResolvedValue({ ok: true, body: 'Hola Juan, ...', cierraEl: CIERRA, templateName: 'ultimo_seguimiento' })
+    mockPreparar.mockResolvedValue({ ok: true, aviso: 'Ojo', body: 'Hola Juan, ...', cierraEl: CIERRA, templateName: 'ultimo_seguimiento' })
     const res = await GET(req(LEAD_ID, 'GET'), ctx(LEAD_ID))
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
-      data: { disponible: true, motivo: null, body: 'Hola Juan, ...', cierraEl: CIERRA.toISOString(), templateName: 'ultimo_seguimiento' },
+      data: { disponible: true, motivo: null, aviso: 'Ojo', body: 'Hola Juan, ...', cierraEl: CIERRA.toISOString(), templateName: 'ultimo_seguimiento' },
     })
     expect(mockPreparar).toHaveBeenCalledWith(LEAD_ID, 'Teo')
   })

@@ -12,8 +12,18 @@ const TAG_COLORS: Record<string, string> = {
   'web-alipro': '#C8102E',
   'landing-alfajores': '#ea580c',
   'landing-cda': '#2563eb',
+  'canal-meta-ads': '#1877f2',
+  'canal-facebook': '#1877f2',
+  'canal-instagram': '#c13584',
+  'canal-google-ads': '#ea8600',
+  'canal-buscador': '#188038',
+  'canal-whatsapp': '#0f766e',
+  'canal-calendly': '#006bff',
   'pide-reunion': '#7c3aed',
   'nuevo-pedido': '#16a34a',
+  'prueba-bot': '#0891b2',
+  'prueba-reunion': '#7c3aed',
+  'reunion-agendada': '#16a34a',
 }
 
 export { TAG_PIDE_REUNION, TAG_NUEVO_PEDIDO } from './tag-nombres'

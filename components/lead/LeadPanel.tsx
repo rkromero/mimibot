@@ -18,7 +18,7 @@ import LeadDetails from './LeadDetails'
 import ActivityLogPanel from './ActivityLogPanel'
 import ChatFeed from '@/components/chat/ChatFeed'
 import ChatComposer from '@/components/chat/ChatComposer'
-import CargarPedidoFab from '@/components/chat/CargarPedidoFab'
+import CargarPedidoButton from '@/components/chat/CargarPedidoButton'
 import { esRolReparto } from '@/lib/authz/roles'
 import TagBadge from '@/components/shared/TagBadge'
 import GradoBadge from '@/components/shared/GradoBadge'
@@ -252,6 +252,12 @@ export default function LeadPanel({
     }
   }
 
+  // Fábrica y reparto no cargan pedidos: no ven el botón.
+  const puedeCargarPedido = !!effectiveConvId && user.role !== 'fabrica' && !esRolReparto(user.role)
+  const botonPedido = (compacto: boolean, className?: string) => puedeCargarPedido && (
+    <CargarPedidoButton leadId={isClienteMode ? null : leadId} clienteId={clienteId} compacto={compacto} className={className} />
+  )
+
   // ── Mobile mode ──────────────────────────────────────────────────────────────
   const modoMobile = mobileMode || (!embedded && esMobile === true)
   if (modoMobile) {
@@ -283,9 +289,9 @@ export default function LeadPanel({
       // vive en la hoja "Acciones"; una línea de chips resume el estado.
       inner = (
         <div className="flex flex-col w-full h-full min-h-0">
-          {isClienteMode && clienteId && <CotizadorCliente key={clienteId} clienteId={clienteId} compacto />}
+          {isClienteMode && clienteId && <CotizadorCliente key={clienteId} clienteId={clienteId} compacto accion={botonPedido(true, 'ml-auto min-h-[44px]')} />}
           {!isClienteMode && leadId && lead && (
-            <ResumenLeadChips leadId={leadId} lead={lead} onAbrir={() => setAccionesOpen(true)} />
+            <ResumenLeadChips leadId={leadId} lead={lead} onAbrir={() => setAccionesOpen(true)} accion={botonPedido(true, 'min-h-[36px]')} />
           )}
           {muestraModalOpen && leadId && (
             <MuestraModal
@@ -325,9 +331,7 @@ export default function LeadPanel({
           )}
           {effectiveConvId ? (
             <>
-              <ChatConPedido leadId={isClienteMode ? null : leadId} clienteId={clienteId} user={user}>
-                <ChatFeed conversationId={effectiveConvId} />
-              </ChatConPedido>
+              <ChatFeed conversationId={effectiveConvId} />
               <ChatComposer conversationId={effectiveConvId} leadId={leadId ?? undefined} variables={variablesRespuesta} />
             </>
           ) : (
@@ -527,14 +531,15 @@ export default function LeadPanel({
           <div className="flex flex-col flex-1 min-w-0">
             <div className="flex items-center gap-2 px-4 h-12 border-b border-border shrink-0">
               <ShoppingBag size={14} className="text-muted-foreground" />
-              <span className="text-sm font-medium text-foreground">Conversación</span>
-              {effectiveConvId && <BotonRespuestasRapidas abierto={rrAbierto} onClick={toggleRr} />}
+              <span className="text-sm font-medium text-foreground truncate">Conversación</span>
+              <div className="ml-auto flex items-center gap-2 shrink-0">
+                {botonPedido(false)}
+                {effectiveConvId && <BotonRespuestasRapidas abierto={rrAbierto} onClick={toggleRr} />}
+              </div>
             </div>
             {effectiveConvId ? (
               <>
-                <ChatConPedido leadId={null} clienteId={clienteId} user={user}>
-                  <ChatFeed conversationId={effectiveConvId} />
-                </ChatConPedido>
+                <ChatFeed conversationId={effectiveConvId} />
                 <ChatComposer conversationId={effectiveConvId} variables={variablesRespuesta} />
               </>
             ) : (
@@ -694,21 +699,22 @@ export default function LeadPanel({
       <div className="flex flex-1 min-w-0">
         <div className="flex flex-col flex-1 min-w-0">
           <div className="flex items-center gap-2 px-4 h-12 border-b border-border shrink-0">
-            <span className="text-sm font-medium text-foreground">Conversación</span>
+            <span className="text-sm font-medium text-foreground truncate">Conversación</span>
             {lead.botEnabled && (
-              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                <Bot size={11} />
-                Bot activo
+              <span className="flex items-center gap-1 min-w-0 shrink-[99] overflow-hidden text-xs text-muted-foreground">
+                <Bot size={11} className="shrink-0" />
+                <span className="truncate">Bot activo</span>
               </span>
             )}
-            {effectiveConvId && <BotonRespuestasRapidas abierto={rrAbierto} onClick={toggleRr} />}
+            <div className="ml-auto flex items-center gap-2 shrink-0">
+              {botonPedido(false)}
+              {effectiveConvId && <BotonRespuestasRapidas abierto={rrAbierto} onClick={toggleRr} />}
+            </div>
           </div>
 
           {effectiveConvId ? (
             <>
-              <ChatConPedido leadId={leadId} clienteId={clienteId} user={user}>
-                <ChatFeed conversationId={effectiveConvId} />
-              </ChatConPedido>
+              <ChatFeed conversationId={effectiveConvId} />
               <ChatComposer conversationId={effectiveConvId} leadId={leadId ?? undefined} variables={variablesRespuesta} />
             </>
           ) : (
@@ -757,49 +763,24 @@ export default function LeadPanel({
   )
 }
 
-/**
- * Envuelve el feed del chat y le superpone el botón flotante "Cargar pedido"
- * abajo a la derecha, justo encima del cuadro para escribir. Fábrica y
- * reparto no cargan pedidos: no lo ven.
- */
-function ChatConPedido({
-  leadId,
-  clienteId,
-  user,
-  children,
-}: {
-  leadId?: string | null
-  clienteId?: string | null
-  user: Session['user']
-  children: ReactNode
-}) {
-  const puedeCargar = user.role !== 'fabrica' && !esRolReparto(user.role)
-  return (
-    <div className="relative flex flex-col flex-1 min-h-0">
-      {children}
-      {puedeCargar && (
-        <CargarPedidoFab leadId={leadId} clienteId={clienteId} className="absolute bottom-3 right-3 z-10" />
-      )}
-    </div>
-  )
-}
-
 /** Botón ⚡ de la cabecera del chat: abre/cierra el panel de respuestas rápidas. */
 function BotonRespuestasRapidas({ abierto, onClick }: { abierto: boolean; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
       className={cn(
-        'ml-auto hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
+        'hidden md:inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
         abierto
           ? 'bg-primary/10 text-primary hover:bg-primary/15'
           : 'text-muted-foreground hover:text-foreground hover:bg-accent',
       )}
       title={abierto ? 'Ocultar respuestas rápidas' : 'Mostrar respuestas rápidas'}
+      aria-label="Respuestas rápidas"
       aria-pressed={abierto}
     >
       <Zap size={13} />
-      Respuestas rápidas
+      {/* Con el panel abierto (que ya lleva el título) o poco ancho, solo el ícono: deja lugar a "Cargar pedido" */}
+      {!abierto && <span className="hidden xl:inline">Respuestas rápidas</span>}
     </button>
   )
 }

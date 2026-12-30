@@ -6,7 +6,7 @@ import {
   LayoutGrid, Inbox, Settings, LogOut, Users, Package, ShoppingCart,
   Building2, BarChart3, Target, Map, TrendingDown, Boxes, Layers, Search, Truck,
   ClipboardList, History, ListChecks, Navigation, Wallet, Store,
-  TrendingUp, Banknote, Calculator, Gauge, Megaphone,
+  TrendingUp, Banknote, Calculator, Gauge, Megaphone, CalendarDays,
 } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { cn } from '@/lib/utils'
@@ -50,6 +50,7 @@ const RAW_GROUPS: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { href: '/pipeline', label: 'Pipeline', icon: LayoutGrid, roles: ALL_ROLES },
       { href: '/inbox', label: 'Inbox', icon: Inbox, roles: ALL_ROLES },
+      { href: '/admin/reuniones', label: 'Reuniones', icon: CalendarDays, roles: ['admin'] },
       { href: '/crm/pedidos', label: 'Pedidos', icon: ShoppingCart, roles: ALL_ROLES },
       { href: '/admin/envios-masivos', label: 'Envíos masivos', icon: Megaphone, roles: ['admin'] },
       { href: '/admin/reparto', label: 'Reparto en curso', icon: Navigation, roles: ['admin', 'gerente'] },
@@ -71,6 +72,7 @@ const RAW_GROUPS: Array<{ label: string; items: NavItem[] }> = [
       { href: '/dashboard', label: 'Mi Dashboard', icon: BarChart3, roles: ['agent', 'vendedor', 'rtv'] },
       { href: '/admin/dashboard', label: 'Dashboard', icon: BarChart3, roles: ['admin', 'gerente'] },
       { href: '/admin/tablero', label: 'Tablero de comando', icon: Gauge, roles: ['admin'] },
+      { href: '/admin/fuentes', label: 'Fuentes de leads', icon: Megaphone, roles: ['admin'] },
       { href: '/admin/metas', label: 'Metas', icon: Target, roles: ['admin', 'gerente'] },
       { href: '/reportes/morosos', label: 'Morosos', icon: TrendingDown, roles: ALL_ROLES },
     ],

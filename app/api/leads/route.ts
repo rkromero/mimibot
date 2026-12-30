@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Filtros inválidos' }, { status: 400 })
     }
 
-    const { agentId, tagId, source, search, stageId, recordatorio, muestra } = filters.data
+    const { agentId, tagId, source, search, stageId, recordatorio, muestra, canal } = filters.data
 
     // ── Role scoping ──────────────────────────────────────────────────────────
     let effectiveAgentId: string | undefined = agentId
@@ -96,6 +96,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (source) baseConditions.push(eq(leads.source, source))
+    if (canal) baseConditions.push(sql`${leads.customFields}->>'canal_origen' = ${canal}`)
 
     // Recordatorio de llamada: 'hoy' = de hoy o vencido · 'todos' = con recordatorio
     if (recordatorio) {

@@ -1,3 +1,4 @@
+import { CANALES } from '@/lib/leads/canal'
 import { CODIGOS_MOTIVO_PERDIDA } from '@/lib/leads/motivos-perdida'
 import { RECORDATORIO_NOTA_MAX, esFechaDia } from '@/lib/leads/recordatorio'
 import { normalizeCuit } from '@/lib/validations/clientes'
@@ -151,6 +152,8 @@ const ETIQUETAS_RESUMEN: Array<[string, string]> = [
   ['canal', 'Canal de venta'],
   ['situacion', 'Situación'],
   ['segmento', 'Segmento'],
+  ['canal_origen', 'Llegó desde'],
+  ['utm_campaign', 'Campaña'],
   ['lead_grade', 'Calificación'],
   ['lead_score', 'Puntaje'],
 ]
@@ -184,6 +187,8 @@ export const leadFiltersSchema = z.object({
   recordatorio: z.enum(['hoy', 'todos']).optional(),
   /** 'sin_avisar' = muestra entregada a la que todavía no se le avisó al cliente (ver lib/leads/muestra-aviso.ts) */
   muestra: z.enum(['sin_avisar']).optional(),
+  /** De dónde vino el lead (customFields.canal_origen, ver lib/leads/canal.ts) */
+  canal: z.enum(CANALES).optional(),
 })
 
 // ─── Recordatorio de llamada del lead ─────────────────────────────────────────

@@ -21,6 +21,9 @@
  *    Meta, así las que Meta aprueba (p. ej. los reemplazos de utilidad de
  *    lib/whatsapp/reemplazos.ts) se empiezan a usar sin tocar Sincronizar.
  *
+ * 5. Reuniones de Calendly: cada 2 minutos lee las reservas y las pasa a los
+ *    leads. Sin CALENDLY_API_TOKEN no hace nada.
+ *
  * Los handles quedan en globalThis para no duplicarlos con el hot reload de dev.
  */
 import { retomarTurnosBotPendientes } from '@/lib/claude/bot-debounce'
@@ -28,12 +31,15 @@ import { processFollowUps } from '@/lib/followup/engine'
 import { procesarRecordatoriosSena } from '@/lib/followup/sena.engine'
 import { procesarClientesSinRespuesta } from '@/lib/followup/sin-respuesta.engine'
 import { procesarEnviosMasivosPendientes } from '@/lib/envios-masivos/procesar'
+import { calendlyConectado } from '@/lib/calendly/api'
+import { sincronizarReservas } from '@/lib/leads/reunion'
 import { sincronizarPlantillas } from '@/lib/whatsapp/templates-sync'
 
 const INTERVALO_FOLLOWUP_MS = 5 * 60 * 1000
 const INTERVALO_BOT_MS = 30 * 1000
 const INTERVALO_ENVIOS_MS = 60 * 1000
 const INTERVALO_PLANTILLAS_MS = 30 * 60 * 1000
+const INTERVALO_REUNIONES_MS = 2 * 60 * 1000
 
 declare global {
   // eslint-disable-next-line no-var
@@ -44,6 +50,8 @@ declare global {
   var __enviosMasivosScheduler: NodeJS.Timeout | undefined
   // eslint-disable-next-line no-var
   var __plantillasScheduler: NodeJS.Timeout | undefined
+  // eslint-disable-next-line no-var
+  var __reunionesScheduler: NodeJS.Timeout | undefined
 }
 
 export function registrarSchedulers(): void {
@@ -84,6 +92,19 @@ export function registrarSchedulers(): void {
     }
     setTimeout(() => void tickPlantillas(), 90_000)
     globalThis.__plantillasScheduler = setInterval(() => void tickPlantillas(), INTERVALO_PLANTILLAS_MS)
+  }
+
+  if (!globalThis.__reunionesScheduler && calendlyConectado()) {
+    const tickReuniones = async () => {
+      try {
+        const n = await sincronizarReservas()
+        if (n > 0) console.log(`[calendly] reuniones actualizadas: ${n}`)
+      } catch (err) {
+        console.error('[calendly] no se pudieron leer las reservas:', err)
+      }
+    }
+    setTimeout(() => void tickReuniones(), 15_000)
+    globalThis.__reunionesScheduler = setInterval(() => void tickReuniones(), INTERVALO_REUNIONES_MS)
   }
 
   if (process.env['FOLLOWUP_SCHEDULER'] === 'off') return

@@ -31,6 +31,15 @@ const waMessageSchema = z.object({
   // Mensaje citado. En los reenviados viene sin `id`; si llega con otra forma
   // se ignora la cita, nunca el mensaje.
   context: z.object({ id: z.string().optional() }).optional().catch(undefined),
+  // Viene en el primer mensaje cuando el chat se abrió desde un anuncio o una
+  // publicación de Facebook / Instagram. Si llega con otra forma se ignora.
+  referral: z.object({
+    source_type: z.string().optional(),
+    source_id: z.string().optional(),
+    source_url: z.string().optional(),
+    headline: z.string().optional(),
+    ctwa_clid: z.string().optional(),
+  }).optional().catch(undefined),
 })
 
 export const waWebhookSchema = z.object({
