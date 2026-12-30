@@ -14,6 +14,7 @@ import Avatar from '@/components/shared/Avatar'
 import BrandLogo from '@/components/shared/BrandLogo'
 import type { Session } from 'next-auth'
 import { useInboxUnreadTotal } from '@/lib/inbox/use-unread-total'
+import { useReunionesHoy } from '@/lib/calendly/use-reuniones-hoy'
 import NotificacionesBell from '@/components/notificaciones/NotificacionesBell'
 
 type User = Session['user']
@@ -114,6 +115,16 @@ export function filterGroups(role: Role): NavGroup[] {
     .filter((g) => g.items.length > 0)
 }
 
+/** Burbuja con una cantidad; sin nada que contar no se ve. */
+export function Burbuja({ n }: { n?: number }) {
+  if (!n) return null
+  return (
+    <span className="min-w-[18px] px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[11.5px] font-bold text-center tabular-nums leading-none">
+      {n > 99 ? '99+' : n}
+    </span>
+  )
+}
+
 function SidebarLink({
   href,
   label,
@@ -139,11 +150,7 @@ function SidebarLink({
     >
       <Icon size={15} strokeWidth={1.75} />
       <span className="flex-1">{label}</span>
-      {badge != null && badge > 0 && (
-        <span className="min-w-[18px] px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[11.5px] font-bold text-center tabular-nums leading-none">
-          {badge > 99 ? '99+' : badge}
-        </span>
-      )}
+      <Burbuja n={badge} />
     </Link>
   )
 }
@@ -155,6 +162,8 @@ export default function Sidebar({ user, onSearchOpen }: { user: User; onSearchOp
   // Burbuja de no leídos del inbox, en vivo (SSE); solo si el rol ve el inbox
   const tieneInbox = groups.some((g) => g.items.some((i) => i.href === '/inbox'))
   const unread = useInboxUnreadTotal(tieneInbox)
+  const reunionesHoy = useReunionesHoy(user.role === 'admin')
+  const burbujas: Record<string, number> = { '/inbox': unread, '/admin/reuniones': reunionesHoy }
 
   return (
     <aside className="hidden md:flex flex-col w-52 border-r border-border bg-card shrink-0">
@@ -185,7 +194,7 @@ export default function Sidebar({ user, onSearchOpen }: { user: User; onSearchOp
                   key={item.href}
                   {...item}
                   pathname={pathname}
-                  badge={item.href === '/inbox' ? unread : undefined}
+                  badge={burbujas[item.href]}
                 />
               ))}
             </div>

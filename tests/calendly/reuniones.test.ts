@@ -101,6 +101,25 @@ describe('GET /api/admin/reuniones', () => {
   })
 })
 
+describe('GET /api/admin/reuniones/hoy', () => {
+  const pedir = async () => (await import('@/app/api/admin/reuniones/hoy/route')).GET()
+  afterEach(() => { vi.useRealTimers() })
+
+  it('cuenta solo las activas del día argentino', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-07T01:30:00Z') }) // 6 de enero, 22:30 en Argentina
+    expect(await (await pedir()).json()).toEqual({ data: { total: 1 } })
+    const url = mockFetch.mock.calls.map(([u]) => u).find((u) => u.pathname === '/scheduled_events')!
+    expect([url.searchParams.get('min_start_time'), url.searchParams.get('max_start_time')])
+      .toEqual(['2027-01-06T03:00:00.000Z', '2027-01-07T03:00:00.000Z'])
+  })
+
+  it('solo admin', async () => {
+    mockAuth.mockResolvedValue({ user: { id: 'u', role: 'gerente' } })
+    expect((await pedir()).status).toBe(403)
+    expect(mockFetch).not.toHaveBeenCalled()
+  })
+})
+
 describe('crear y cancelar', () => {
   const post = (cuerpo: unknown) => new NextRequest('http://x', { method: 'POST', body: JSON.stringify(cuerpo) })
   const nueva = {

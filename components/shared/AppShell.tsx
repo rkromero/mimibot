@@ -5,12 +5,13 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Menu, X, LogOut } from 'lucide-react'
 import { signOut } from 'next-auth/react'
-import Sidebar, { filterGroups } from '@/components/shared/Sidebar'
+import Sidebar, { Burbuja, filterGroups } from '@/components/shared/Sidebar'
 import BrandLogo from '@/components/shared/BrandLogo'
 import BottomNav from '@/components/shared/BottomNav'
 import GlobalSearch from '@/components/shared/GlobalSearch'
 import RecordatoriosHoyPopup from '@/components/shared/RecordatoriosHoyPopup'
 import MuestrasSinAvisarPopup from '@/components/shared/MuestrasSinAvisarPopup'
+import { useReunionesHoy } from '@/lib/calendly/use-reuniones-hoy'
 import NotificacionesBell from '@/components/notificaciones/NotificacionesBell'
 import NotificacionesProvider from '@/components/notificaciones/NotificacionesProvider'
 import CreatePedidoModal from '@/components/crm/pedidos/CreatePedidoModal'
@@ -32,6 +33,7 @@ export default function AppShell({ user, children }: Props) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [newPedidoOpen, setNewPedidoOpen] = useState(false)
   const pathname = usePathname()
+  const reunionesHoy = useReunionesHoy(user.role === 'admin')
 
   // Close drawer on route change
   useEffect(() => {
@@ -260,7 +262,8 @@ export default function AppShell({ user, children }: Props) {
                           )}
                         >
                           <Icon size={15} strokeWidth={1.75} />
-                          {item.label}
+                          <span className="flex-1">{item.label}</span>
+                          {item.href === '/admin/reuniones' && <Burbuja n={reunionesHoy} />}
                         </Link>
                       )
                     })}
