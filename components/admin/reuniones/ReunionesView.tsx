@@ -1,10 +1,11 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, Plus, Video } from 'lucide-react'
+import { CalendarDays, List, Plus, Video } from 'lucide-react'
 import type { Session } from 'next-auth'
 import type { RespuestaReuniones, Reunion } from '@/app/api/admin/reuniones/route'
+import Calendario from './Calendario'
 import CancelarReunionModal from './CancelarReunionModal'
 import { botonCls, botonPrincipalCls } from './Modal'
 import NuevaReunionModal from './NuevaReunionModal'
@@ -18,6 +19,14 @@ const VISTAS = [
   { clave: 'anteriores', label: 'Anteriores', vacio: 'No hubo reuniones en los últimos 30 días.' },
   { clave: 'canceladas', label: 'Canceladas', vacio: 'No hay reuniones canceladas.' },
 ] as const
+
+const FORMATOS = [
+  { clave: 'calendario', label: 'Calendario', icon: CalendarDays },
+  { clave: 'lista', label: 'Lista', icon: List },
+] as const
+type Formato = (typeof FORMATOS)[number]['clave']
+const CLAVE_FORMATO = 'reuniones_formato'
+
 type Vista = (typeof VISTAS)[number]['clave']
 
 function vistaDe(r: Reunion, ahora: number): Vista | null {
@@ -92,8 +101,22 @@ export default function ReunionesView({ user }: { user: Session['user'] }) {
   const [leadAbierto, setLeadAbierto] = useState<string | null>(null)
   const [nueva, setNueva] = useState(false)
   const [aCancelar, setACancelar] = useState<Reunion | null>(null)
+  const [formato, setFormato] = useState<Formato>('calendario')
+  const [dia, setDia] = useState(todayStrAR())
+  const [mes, setMes] = useState(todayStrAR().slice(0, 7))
   const queryClient = useQueryClient()
   const toast = useToast()
+
+  // Se recuerda el último formato elegido en este navegador
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(CLAVE_FORMATO) === 'lista') setFormato('lista')
+    } catch { /* sin localStorage arranca en calendario */ }
+  }, [])
+  const elegirFormato = (f: Formato) => {
+    setFormato(f)
+    try { localStorage.setItem(CLAVE_FORMATO, f) } catch { /* no se recuerda */ }
+  }
 
   const { data, isLoading, error } = useQuery<RespuestaReuniones>({
     queryKey: ['admin-reuniones'],
@@ -114,18 +137,36 @@ export default function ReunionesView({ user }: { user: Session['user'] }) {
     void queryClient.invalidateQueries({ queryKey: ['admin-reuniones'] })
   }
 
-  const { porVista, inicioDe } = useMemo(() => {
+  const { porVista, porDia, inicioDe } = useMemo(() => {
     const ahora = Date.now()
     const grupos: Record<Vista, Reunion[]> = { proximas: [], anteriores: [], canceladas: [] }
     for (const r of data?.reuniones ?? []) {
       const v = vistaDe(r, ahora)
       if (v) grupos[v].push(r)
     }
+    const calendario = new Map<string, Reunion[]>()
+    for (const r of [...grupos.anteriores, ...grupos.proximas]) {
+      const d = fechaISO_AR(r.inicio)
+      calendario.set(d, [...(calendario.get(d) ?? []), r])
+    }
     grupos.anteriores.reverse()
-    return { porVista: grupos, inicioDe: new Map((data?.reuniones ?? []).map((r) => [r.uri, r.inicio])) }
+    return { porVista: grupos, porDia: calendario, inicioDe: new Map((data?.reuniones ?? []).map((r) => [r.uri, r.inicio])) }
   }, [data])
 
   const dias = [...new Set(porVista[vista].map((r) => fechaISO_AR(r.inicio)))]
+
+  const seccionDia = (d: string, reuniones: Reunion[]) => (
+    <section key={d}>
+      <h2 className="text-sm font-semibold text-foreground mb-2">{tituloDia(d)}</h2>
+      <ul className="bg-card border border-border rounded-lg">
+        {reuniones.map((r) => (
+          <Fila key={r.uri} r={r} proxima={vistaDe(r, Date.now()) === 'proximas'} onLead={setLeadAbierto} onCancelar={setACancelar}
+            antes={(r.anteriorUri && inicioDe.get(r.anteriorUri)) || null} />
+        ))}
+        {reuniones.length === 0 && <li className="p-4 text-sm text-muted-foreground">No hay reuniones este día.</li>}
+      </ul>
+    </section>
+  )
 
   return (
     <div className="w-full h-full overflow-y-auto">
@@ -138,9 +179,20 @@ export default function ReunionesView({ user }: { user: Session['user'] }) {
             </p>
           </div>
           {data?.conectado && (
-            <button type="button" onClick={() => setNueva(true)} className={cn(botonPrincipalCls, 'inline-flex items-center gap-1.5')}>
-              <Plus size={15} /> Nueva reunión
-            </button>
+            <div className="flex items-center flex-wrap gap-2">
+              <div className="flex rounded-md border border-border p-0.5" role="group" aria-label="Formato">
+                {FORMATOS.map(({ clave, label, icon: Icono }) => (
+                  <button key={clave} type="button" aria-pressed={formato === clave} onClick={() => elegirFormato(clave)}
+                    className={cn('inline-flex items-center gap-1.5 px-2.5 py-1 text-sm rounded transition-colors',
+                      formato === clave ? 'bg-accent text-foreground font-medium' : 'text-muted-foreground hover:text-foreground')}>
+                    <Icono size={15} /> {label}
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={() => setNueva(true)} className={cn(botonPrincipalCls, 'inline-flex items-center gap-1.5')}>
+                <Plus size={15} /> Nueva reunión
+              </button>
+            </div>
           )}
         </div>
 
@@ -155,32 +207,31 @@ export default function ReunionesView({ user }: { user: Session['user'] }) {
         ) : (
           <>
             {error && <p className="text-sm text-destructive">{error.message} Se muestra lo último que se pudo leer.</p>}
-            <div className="flex gap-1" role="tablist" aria-label="Reuniones">
-              {VISTAS.map((v) => (
-                <button key={v.clave} type="button" role="tab" aria-selected={vista === v.clave} onClick={() => setVista(v.clave)}
-                  className={cn('px-3 py-1.5 text-sm rounded-md transition-colors',
-                    vista === v.clave ? 'bg-accent text-foreground font-medium' : 'text-muted-foreground hover:bg-accent')}>
-                  {v.label} <span className="tabular-nums text-xs">{porVista[v.clave].length}</span>
-                </button>
-              ))}
-            </div>
-            {dias.length === 0 && (
-              <div className="bg-card border border-border rounded-lg p-8 text-center text-sm text-muted-foreground">
-                <CalendarDays size={24} className="mx-auto mb-2" />
-                {VISTAS.find((v) => v.clave === vista)!.vacio}
-              </div>
-            )}
-            {dias.map((dia) => (
-              <section key={dia}>
-                <h2 className="text-sm font-semibold text-foreground mb-2">{tituloDia(dia)}</h2>
-                <ul className="bg-card border border-border rounded-lg">
-                  {porVista[vista].filter((r) => fechaISO_AR(r.inicio) === dia).map((r) => (
-                    <Fila key={r.uri} r={r} proxima={vista === 'proximas'} onLead={setLeadAbierto} onCancelar={setACancelar}
-                      antes={(r.anteriorUri && inicioDe.get(r.anteriorUri)) || null} />
+            {formato === 'calendario' ? (
+              <>
+                <Calendario mes={mes} onMes={setMes} dia={dia} onDia={setDia} porDia={porDia} />
+                {seccionDia(dia, porDia.get(dia) ?? [])}
+              </>
+            ) : (
+              <>
+                <div className="flex gap-1" role="tablist" aria-label="Reuniones">
+                  {VISTAS.map((v) => (
+                    <button key={v.clave} type="button" role="tab" aria-selected={vista === v.clave} onClick={() => setVista(v.clave)}
+                      className={cn('px-3 py-1.5 text-sm rounded-md transition-colors',
+                        vista === v.clave ? 'bg-accent text-foreground font-medium' : 'text-muted-foreground hover:bg-accent')}>
+                      {v.label} <span className="tabular-nums text-xs">{porVista[v.clave].length}</span>
+                    </button>
                   ))}
-                </ul>
-              </section>
-            ))}
+                </div>
+                {dias.length === 0 && (
+                  <div className="bg-card border border-border rounded-lg p-8 text-center text-sm text-muted-foreground">
+                    <CalendarDays size={24} className="mx-auto mb-2" />
+                    {VISTAS.find((v) => v.clave === vista)!.vacio}
+                  </div>
+                )}
+                {dias.map((d) => seccionDia(d, porVista[vista].filter((r) => fechaISO_AR(r.inicio) === d)))}
+              </>
+            )}
           </>
         )}
       </div>
