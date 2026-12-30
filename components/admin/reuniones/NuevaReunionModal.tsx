@@ -24,6 +24,7 @@ export default function NuevaReunionModal({ onClose, onListo }: { onClose: () =>
     },
     retry: false,
     staleTime: 0,
+    gcTime: 0, // al reabrir no mostrar horarios que ya se ocuparon
   })
   const preguntas = data?.preguntas ?? []
 
