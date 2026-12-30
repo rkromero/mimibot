@@ -202,6 +202,12 @@ describe('crear y cancelar', () => {
     })
   })
 
+  it('sin motivo manda uno, porque Calendly lo exige', async () => {
+    const { POST } = await import('@/app/api/admin/reuniones/cancelar/route')
+    expect((await POST(post({ eventoId: 'abc', motivo: '  ' }))).status).toBe(200)
+    expect(enviado().cuerpo).toEqual({ reason: 'Tuvimos que cancelar esta reunión.' })
+  })
+
   it('con datos inválidos o sin ser admin no llega a Calendly', async () => {
     const crear = (await import('@/app/api/admin/reuniones/route')).POST
     const cancelar = (await import('@/app/api/admin/reuniones/cancelar/route')).POST

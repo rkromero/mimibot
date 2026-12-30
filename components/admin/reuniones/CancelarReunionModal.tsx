@@ -29,7 +29,7 @@ export default function CancelarReunionModal({ r, onClose, onListo }: { r: Reuni
       <label className="block space-y-1">
         <span className="text-sm text-foreground">Motivo (opcional)</span>
         <textarea rows={3} maxLength={1000} value={motivo} onChange={(e) => setMotivo(e.target.value)} className={campoCls} />
-        <span className="block text-xs text-muted-foreground">Calendly le avisa por mail a la persona y le muestra este motivo.</span>
+        <span className="block text-xs text-muted-foreground">Calendly le avisa por mail a la persona y le muestra este motivo. Si lo dejás vacío, dice &quot;Tuvimos que cancelar esta reunión.&quot;</span>
       </label>
       {cancelar.error && <p role="alert" className="text-sm text-destructive">{cancelar.error.message}</p>}
     </Modal>

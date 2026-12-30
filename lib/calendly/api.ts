@@ -270,7 +270,10 @@ export async function crearReunion(r: NuevaReunion): Promise<void> {
   })
 }
 
+/** Calendly rechaza la cancelación si el motivo está vacío. */
+export const MOTIVO_POR_DEFECTO = 'Tuvimos que cancelar esta reunión.'
+
 /** Calendly le avisa por mail a la persona, con el motivo. */
 export async function cancelarReunion(eventoId: string, motivo: string): Promise<void> {
-  await pedir(`/scheduled_events/${encodeURIComponent(eventoId)}/cancellation`, {}, { reason: motivo })
+  await pedir(`/scheduled_events/${encodeURIComponent(eventoId)}/cancellation`, {}, { reason: motivo.trim() || MOTIVO_POR_DEFECTO })
 }
