@@ -5,6 +5,7 @@ import { es } from 'date-fns/locale'
 import { cn } from '@/lib/utils'
 import type { LeadWithContact, PipelineStage } from '@/types/db'
 import { nombreLead } from '@/lib/clientes/nombre'
+import ArquetipoBadge from '@/components/shared/ArquetipoBadge'
 import AsignadoChip from '@/components/shared/AsignadoChip'
 
 type Props = {
@@ -127,6 +128,7 @@ export default function LeadList({ leads, stages, loading, onLeadClick, seleccio
                   </p>
                 )}
                 <p className="text-xs text-muted-foreground mt-0.5">{stage?.name ?? '—'}</p>
+                <ArquetipoBadge campos={lead.customFields} className="mt-1" />
                 {preview && (
                   <p className="text-xs text-muted-foreground mt-1 truncate">{preview}</p>
                 )}
@@ -193,6 +195,7 @@ export default function LeadList({ leads, stages, loading, onLeadClick, seleccio
                       {nombreLead(lead.contact.name, lead.empresa).secundario}
                     </span>
                   )}
+                  <span className="block font-normal"><ArquetipoBadge campos={lead.customFields} className="mt-1" /></span>
                 </td>
                 <td className="py-2.5 px-3 text-muted-foreground hidden sm:table-cell">
                   {lead.contact.phone ?? '—'}

@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { formatFechaHoraAR } from '@/lib/dates'
 import { cn, relativeTime } from '@/lib/utils'
 import { PROVINCIAS_AR } from '@/lib/validations/clientes'
-import { ARQUETIPOS, CODIGOS_ARQUETIPO, arquetipoDeCampos } from '@/lib/leads/arquetipo'
 import type { LeadWithContact } from '@/types/db'
 
 type Props = { lead: LeadWithContact }
@@ -26,7 +25,6 @@ type EditableField =
 export default function LeadDetails({ lead }: Props) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<EditableField | null>(null)
-  const [editandoArquetipo, setEditandoArquetipo] = useState(false)
   const campo = (clave: string): string | null => {
     const v = (lead.customFields as Record<string, unknown> | null)?.[clave]
     return typeof v === 'string' && v ? v : null
@@ -42,19 +40,6 @@ export default function LeadDetails({ lead }: Props) {
     codigoPostal: lead.codigoPostal ?? '',
     cuit: lead.cuit ?? '',
   })
-
-  const arquetipo = arquetipoDeCampos(lead.customFields)
-  async function saveArquetipo(codigo: string) {
-    setEditandoArquetipo(false)
-    await fetch(`/api/leads/${lead.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ arquetipo: codigo || null }),
-    })
-    void queryClient.invalidateQueries({ queryKey: ['lead', lead.id] })
-    void queryClient.invalidateQueries({ queryKey: ['leads-col'] })
-    void queryClient.invalidateQueries({ queryKey: ['leads-list'] })
-  }
 
   // `valor` permite guardar en el mismo evento que cambia el estado (desplegable
   // de provincia), sin esperar al re-render.
@@ -107,21 +92,6 @@ export default function LeadDetails({ lead }: Props) {
       </Section>
 
       <Section label="Calificación">
-        <InlineSelect
-          label="Arquetipo"
-          value={arquetipo?.nombre ?? ''}
-          options={CODIGOS_ARQUETIPO.map((c) => ARQUETIPOS[c].nombre)}
-          placeholder="Sin identificar"
-          isEditing={editandoArquetipo}
-          onEdit={() => setEditandoArquetipo(true)}
-          onChange={(v) => void saveArquetipo(CODIGOS_ARQUETIPO.find((c) => ARQUETIPOS[c].nombre === v) ?? '')}
-          onCancel={() => setEditandoArquetipo(false)}
-        />
-        {arquetipo && (
-          <p className="px-4 pb-1.5 text-xs text-muted-foreground">
-            {arquetipo.manual ? 'Elegido a mano' : `Lo identificó el sistema${arquetipo.motivo ? `: ${arquetipo.motivo}` : ''}`}
-          </p>
-        )}
         <InlineEdit
           label="Presupuesto"
           value={values.budget}
@@ -341,7 +311,7 @@ function InlineSelect({
       ) : (
         <button
           onClick={onEdit}
-          className="text-xs text-foreground hover:text-primary transition-colors text-right truncate max-w-[190px]"
+          className="text-xs text-foreground hover:text-primary transition-colors text-right truncate max-w-[120px]"
         >
           {value || <span className="text-muted-foreground">—</span>}
         </button>

@@ -8,8 +8,8 @@ import AsignadoChip from '@/components/shared/AsignadoChip'
 import TagBadge from '@/components/shared/TagBadge'
 import ConfirmDeleteModal from '@/components/shared/ConfirmDeleteModal'
 import { Trash2, FlaskConical, ShoppingCart } from 'lucide-react'
-import { arquetipoDeCampos } from '@/lib/leads/arquetipo'
 import { TAG_NUEVO_PEDIDO } from '@/lib/leads/tag-nombres'
+import ArquetipoBadge from '@/components/shared/ArquetipoBadge'
 import GradoBadge from '@/components/shared/GradoBadge'
 import RecordatorioChip from '@/components/shared/RecordatorioChip'
 import { formatFechaInstanteAR } from '@/lib/dates'
@@ -70,8 +70,6 @@ export default function LeadCard({ lead, onClick, isDragging }: Props) {
     }
   }
 
-  const arquetipo = arquetipoDeCampos(lead.customFields)
-
   return (
     <>
       <div
@@ -131,14 +129,7 @@ export default function LeadCard({ lead, onClick, isDragging }: Props) {
         )}
 
         {/* Tipo de cliente: lo pone el sistema al salir la propuesta */}
-        {arquetipo && arquetipo.codigo !== 'sin_definir' && (
-          <span
-            className="self-start px-1.5 py-0.5 rounded text-[12.65px] font-medium bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100"
-            title={arquetipo.motivo ?? undefined}
-          >
-            {arquetipo.nombre}
-          </span>
-        )}
+        <ArquetipoBadge campos={lead.customFields} />
 
         {/* Muestra CDA entregada — fecha visible en la card para seguimiento rápido;
             "Sin avisar" mientras falte mandarle al cliente la guía de envío */}

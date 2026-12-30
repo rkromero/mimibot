@@ -9,11 +9,14 @@ import { esperaAvisoMuestra } from '@/lib/leads/muestra-aviso'
 import { estadoRecordatorio } from '@/lib/leads/recordatorio'
 import { REASON_ULTIMO_SEGUIMIENTO } from '@/lib/followup/ultimo-seguimiento'
 import RecordatorioChip from '@/components/shared/RecordatorioChip'
+import ArquetipoBadge from '@/components/shared/ArquetipoBadge'
+import { arquetipoDeCampos } from '@/lib/leads/arquetipo'
 import type { PipelineStage } from '@/types/db'
 
 /** Lo que el chat del celular resume en una línea (viene con GET /api/leads/[id]). */
 export type LeadParaResumen = {
   stage?: PipelineStage | null
+  customFields?: unknown
   muestraEntregadaAt: Date | string | null
   muestraAvisadaAt: Date | string | null
   muestraPedido?: { estado: string } | null
@@ -96,6 +99,12 @@ export default function ResumenLeadChips({ leadId, lead, onAbrir, accion }: Prop
             title="Cambiar de etapa"
           >
             {lead.stage.name}
+          </button>
+        )}
+
+        {arquetipoDeCampos(lead.customFields) && (
+          <button type="button" onClick={onAbrir} className="shrink-0" title="Cambiar el arquetipo">
+            <ArquetipoBadge campos={lead.customFields} className="px-2 py-1 rounded-full" />
           </button>
         )}
 

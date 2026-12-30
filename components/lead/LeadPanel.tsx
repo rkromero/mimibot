@@ -28,6 +28,7 @@ import CotizadorCliente from './CotizadorCliente'
 import MuestraModal from './MuestraModal'
 import AvisoMuestraButton from './AvisoMuestraLead'
 import ResumenLeadChips from './ResumenLeadChips'
+import ArquetipoSelector from './ArquetipoSelector'
 import BottomSheet from '@/components/shared/BottomSheet'
 import EtapaLeadSelector from './EtapaLeadSelector'
 import type { LeadWithContact, LeadTagRow, Tag } from '@/types/db'
@@ -303,6 +304,7 @@ export default function LeadPanel({
           {!isClienteMode && leadId && lead && (
             <BottomSheet open={accionesOpen} onClose={() => setAccionesOpen(false)} title="Acciones del lead">
               <div className="-mx-4 -mt-1">
+                <ArquetipoSelector leadId={leadId} campos={lead.customFields} mobile />
                 <CotizadorLead
                   leadId={leadId}
                   stage={lead.stage}
@@ -630,6 +632,8 @@ export default function LeadPanel({
           <span className="text-xs text-muted-foreground">Asignado a</span>
           <AsignadoSelector leadId={leadId} assignedTo={lead.assignedTo} nombre={lead.assignedUser?.name} color={lead.assignedUser?.avatarColor} isAdmin={user.role === 'admin'} className="text-xs" />
         </div>
+
+        <ArquetipoSelector leadId={lead.id} campos={lead.customFields} />
 
         {(tagList.length > 0 || lead.botGrado) && (
           <div className="flex flex-wrap items-center gap-1 px-4 py-2 border-b border-border">
