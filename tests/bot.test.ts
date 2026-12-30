@@ -562,7 +562,8 @@ describe('processBotTurn', () => {
     await processBotTurn(baseParams)
 
     expect(mockClaudeCreate).not.toHaveBeenCalled()
-    expect(mockSendText).toHaveBeenCalledExactlyOnceWith('+5491123456789', RESPUESTA_LINK_REUNION)
+    expect(mockSendText).toHaveBeenCalledOnce()
+    expect(mockSendText).toHaveBeenCalledWith('+5491123456789', RESPUESTA_LINK_REUNION)
     expect(RESPUESTA_LINK_REUNION).toContain('https://calendly.com/alipro/reunion')
     expect(tagAgregado(inserts(), 'pide-reunion')).toBeDefined()
   })
