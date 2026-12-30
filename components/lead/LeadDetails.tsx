@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { formatFechaHoraAR } from '@/lib/dates'
 import { cn, relativeTime } from '@/lib/utils'
 import { PROVINCIAS_AR } from '@/lib/validations/clientes'
 import type { LeadWithContact } from '@/types/db'
@@ -83,6 +84,7 @@ export default function LeadDetails({ lead }: Props) {
         {(campo('utm_content') ?? campo('anuncio_titulo')) && (
           <Row label="Anuncio" value={(campo('utm_content') ?? campo('anuncio_titulo'))!} />
         )}
+        {campo('reunionAgendadaAt') && <Row label="Reunión" value={formatFechaHoraAR(campo('reunionAgendadaAt')!)} />}
         <Row label="Creado" value={relativeTime(lead.createdAt)} />
         {lead.lastContactedAt && (
           <Row label="Último contacto" value={relativeTime(lead.lastContactedAt)} />

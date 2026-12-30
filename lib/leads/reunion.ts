@@ -1,13 +1,16 @@
 /**
  * Reuniones agendadas por Calendly (ver lib/leads/camino.ts).
  *
- * El webhook asocia la reserva al lead y guarda la fecha en customFields; si se
- * cancela, la saca.
+ * Cada dos minutos se leen las reservas (lib/calendly/api.ts): las nuevas se
+ * asocian al lead y se guarda la fecha en customFields; si se cancelan, se saca.
+ * El historial del lead guarda el id de cada reserva, así ninguna se procesa
+ * dos veces aunque el server se reinicie.
  */
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '@/db'
 import { activityLog, clientes, contacts, conversations, leads, leadTags, pipelineStages, tags } from '@/db/schema'
+import { listarReservas, type Reserva } from '@/lib/calendly/api'
 import { dejarNotaInternaBot } from '@/lib/claude/bot-alertas'
 import { assignLeadByRule } from '@/lib/assignment'
 import { asegurarConversacionLead } from '@/lib/inbox/conversacion-lead'
@@ -17,28 +20,9 @@ import { TAG_REUNION_AGENDADA } from './camino'
 import { TAG_POR_CANAL } from './canal'
 import { agregarTagALead } from './tags'
 
-export const eventoCalendlySchema = z.object({
-  event: z.string(),
-  payload: z.object({
-    uri: z.string().min(1),
-    email: z.string().nullish(),
-    name: z.string().nullish(),
-    rescheduled: z.boolean().nullish(),
-    questions_and_answers: z
-      .array(z.object({ question: z.string().nullish(), answer: z.string().nullish() }))
-      .nullish(),
-    tracking: z.object({ utm_content: z.string().nullish() }).nullish(),
-    scheduled_event: z.object({ start_time: z.string().datetime({ offset: true }) }),
-  }),
-})
-
-type EventoCalendly = z.infer<typeof eventoCalendlySchema>
-type Reserva = EventoCalendly['payload']
 type Lead = typeof leads.$inferSelect
 
-export type ResultadoCalendly = 'registrada' | 'cancelada' | 'sin_lead' | 'ignorado'
-
-const campos = (lead: Lead) => (lead.customFields ?? {}) as Record<string, unknown>
+export type ResultadoReserva = 'registrada' | 'cancelada' | 'sin_lead' | 'ignorada'
 
 function fechaAR(iso: string): string {
   return new Intl.DateTimeFormat('es-AR', {
@@ -48,13 +32,13 @@ function fechaAR(iso: string): string {
 }
 
 const contactoDe = (p: Reserva) => {
-  const tel = p.questions_and_answers?.find((q) => /whats|tel[eé]fono|celular/i.test(q.question ?? ''))?.answer
-  return { phone: toWhatsappE164(tel), email: p.email?.trim().toLowerCase() || null }
+  const tel = p.respuestas.find((r) => /whats|tel[eé]fono|celular/i.test(r.pregunta))?.respuesta
+  return { phone: toWhatsappE164(tel), email: p.email }
 }
 
 /** Por id (la web lo manda en utm_content), si no por WhatsApp y si no por mail. */
 async function buscarLead(p: Reserva): Promise<Lead | null> {
-  const id = p.tracking?.utm_content
+  const id = p.leadId
   if (id && z.string().uuid().safeParse(id).success) {
     const lead = await db.query.leads.findFirst({ where: and(eq(leads.id, id), isNull(leads.deletedAt)) })
     if (lead) return lead
@@ -101,10 +85,10 @@ async function crearLeadDesdeReserva(p: Reserva): Promise<Lead | null> {
 
   let contacto = phone ? await db.query.contacts.findFirst({ where: eq(contacts.phone, phone) }) : undefined
   if (!contacto) {
-    const nombre = p.name?.trim().slice(0, 200) || email || phone!
+    const nombre = p.nombre?.slice(0, 200) || email || phone!
     contacto = (await db.insert(contacts).values({ name: nombre, phone, email }).returning())[0]!
   }
-  const proyecto = p.questions_and_answers?.map((q) => q.answer?.trim()).filter(Boolean).join('\n').slice(0, 2000)
+  const proyecto = p.respuestas.map((r) => r.respuesta).join('\n').slice(0, 2000)
   const [lead] = await db.insert(leads).values({
     contactId: contacto.id,
     stageId: etapa.id,
@@ -120,11 +104,11 @@ async function crearLeadDesdeReserva(p: Reserva): Promise<Lead | null> {
   return lead!
 }
 
-async function anotar(lead: Lead, motivo: string, texto: string): Promise<void> {
+async function anotar(lead: Lead, reservaUri: string, motivo: string, texto: string): Promise<void> {
   await db.insert(activityLog).values({
     leadId: lead.id,
     action: 'note_added',
-    metadata: { sistema: true, motivo, texto },
+    metadata: { sistema: true, motivo, texto, reservaUri },
   })
   const conv = await db.query.conversations.findFirst({
     where: eq(conversations.leadId, lead.id),
@@ -141,40 +125,80 @@ async function anotar(lead: Lead, motivo: string, texto: string): Promise<void> 
   })
 }
 
-export async function procesarEventoCalendly(evento: EventoCalendly): Promise<ResultadoCalendly> {
-  const { event, payload } = evento
-  if (event !== 'invitee.created' && event !== 'invitee.canceled') return 'ignorado'
+/** Lead en el que quedó anotada cada reserva. */
+export async function leadsDeReservas(uris: string[]): Promise<Map<string, string>> {
+  if (uris.length === 0) return new Map()
+  const uri = sql<string>`${activityLog.metadata}->>'reservaUri'`
+  const filas = await db
+    .select({ uri, leadId: activityLog.leadId })
+    .from(activityLog)
+    .where(and(eq(activityLog.action, 'note_added'), inArray(uri, uris)))
+  return new Map(filas.map((f) => [f.uri, f.leadId]))
+}
 
-  const lead = await buscarLead(payload)
-    ?? (event === 'invitee.created' ? await crearLeadDesdeReserva(payload) : null)
+/** Si cambió el horario, el lead es el de la reserva anterior. */
+async function registrar(p: Reserva, leadAnterior: string | undefined): Promise<ResultadoReserva> {
+  const lead = await buscarLead(leadAnterior ? { ...p, leadId: leadAnterior } : p) ?? await crearLeadDesdeReserva(p)
   if (!lead) return 'sin_lead'
-  const inicio = payload.scheduled_event.start_time
+  const datos = { reunionAgendadaAt: p.inicio, reunionCalendlyUri: p.uri, reunionLink: p.meet }
+  await db.update(leads)
+    .set({ customFields: sql`${leads.customFields} || ${JSON.stringify(datos)}::jsonb`, updatedAt: new Date() })
+    .where(eq(leads.id, lead.id))
+  await agregarTagALead(lead.id, TAG_REUNION_AGENDADA)
+  await anotar(lead, p.uri, 'reunion_agendada', p.anteriorUri
+    ? `Cambió el horario de la reunión: ahora es el ${fechaAR(p.inicio)}.`
+    : `Agendó una reunión por Calendly: ${fechaAR(p.inicio)}.`)
+  return 'registrada'
+}
 
-  if (event === 'invitee.created') {
-    if (campos(lead)['reunionCalendlyUri'] === payload.uri) return 'ignorado' // reintento
-    const datos = { reunionAgendadaAt: inicio, reunionCalendlyUri: payload.uri }
-    await db.update(leads)
-      .set({ customFields: sql`${leads.customFields} || ${JSON.stringify(datos)}::jsonb`, updatedAt: new Date() })
-      .where(eq(leads.id, lead.id))
-    await agregarTagALead(lead.id, TAG_REUNION_AGENDADA)
-    await anotar(lead, 'reunion_agendada', `Agendó una reunión por Calendly: ${fechaAR(inicio)}.`)
-    return 'registrada'
-  }
-
-  // Al reprogramar, Calendly cancela la reserva vieja y crea otra: solo cuenta
-  // la cancelación de la reserva que está vigente en el lead.
-  if (payload.rescheduled) return 'ignorado'
-  const [cancelado] = await db.update(leads)
+/**
+ * Al cambiar el horario, Calendly cancela la reserva vieja y crea otra: solo
+ * cuenta la cancelación de la reserva que está vigente en el lead.
+ */
+async function cancelar(p: Reserva, leadId: string): Promise<ResultadoReserva> {
+  const [lead] = await db.update(leads)
     .set({
-      customFields: sql`${leads.customFields} - 'reunionAgendadaAt' - 'reunionCalendlyUri'`,
+      customFields: sql`${leads.customFields} - 'reunionAgendadaAt' - 'reunionCalendlyUri' - 'reunionLink'`,
       updatedAt: new Date(),
     })
-    .where(and(eq(leads.id, lead.id), sql`${leads.customFields}->>'reunionCalendlyUri' = ${payload.uri}`))
-    .returning({ id: leads.id })
-  if (!cancelado) return 'ignorado'
+    .where(and(eq(leads.id, leadId), sql`${leads.customFields}->>'reunionCalendlyUri' = ${p.uri}`))
+    .returning()
+  if (!lead) return 'ignorada'
 
   const tag = await db.query.tags.findFirst({ where: eq(tags.name, TAG_REUNION_AGENDADA), columns: { id: true } })
   if (tag) await db.delete(leadTags).where(and(eq(leadTags.leadId, lead.id), eq(leadTags.tagId, tag.id)))
-  await anotar(lead, 'reunion_cancelada', `Canceló la reunión de Calendly del ${fechaAR(inicio)}.`)
+  await anotar(lead, p.uri, 'reunion_cancelada', `Se canceló la reunión de Calendly del ${fechaAR(p.inicio)}.`)
   return 'cancelada'
+}
+
+/** Pasa las reservas al CRM. Devuelve cuántas cambiaron algo. */
+export async function procesarReservas(reservas: Reserva[]): Promise<number> {
+  const anotadas = await leadsDeReservas(reservas.flatMap((r) => (r.anteriorUri ? [r.uri, r.anteriorUri] : [r.uri])))
+  let cambios = 0
+  for (const r of reservas) {
+    const leadId = anotadas.get(r.uri)
+    try {
+      let resultado: ResultadoReserva = 'ignorada'
+      if (r.estado === 'activa' && !leadId) resultado = await registrar(r, anotadas.get(r.anteriorUri ?? ''))
+      if (r.estado === 'cancelada' && leadId) resultado = await cancelar(r, leadId)
+      if (resultado === 'registrada' || resultado === 'cancelada') cambios++
+    } catch (err) {
+      // Una reserva con problemas no frena a las demás; se reintenta en la próxima vuelta
+      console.error('[calendly] no se pudo procesar la reserva:', r.uri, err)
+    }
+  }
+  return cambios
+}
+
+const DIA_MS = 86_400_000
+let enCurso: Promise<number> | null = null
+
+/** Una sola lectura a la vez: el programador y la pantalla pueden pedirla juntos. */
+export function sincronizarReservas(): Promise<number> {
+  if (enCurso) return enCurso
+  const vuelta = listarReservas(new Date(Date.now() - DIA_MS), new Date(Date.now() + 90 * DIA_MS))
+    .then(procesarReservas)
+    .finally(() => { enCurso = null })
+  enCurso = vuelta
+  return vuelta
 }
