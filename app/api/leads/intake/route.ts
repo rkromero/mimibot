@@ -10,6 +10,7 @@ import { toApiError } from '@/lib/errors'
 import { toWhatsappE164 } from '@/lib/whatsapp/phone'
 import { assignLeadByRule } from '@/lib/assignment'
 import { enviarAperturaLead } from '@/lib/leads/apertura'
+import { tagCanal } from '@/lib/leads/canal'
 import { publishCrmEvent } from '@/lib/realtime/broker'
 
 const ALLOWED_ORIGINS = (process.env['ALLOWED_ORIGINS'] ?? '').split(',').filter(Boolean)
@@ -157,6 +158,10 @@ export async function POST(req: NextRequest) {
         })
       }
     }
+
+    // Tag con el canal de la visita (Meta Ads, Google Ads, buscador, directo…)
+    const canal = esNuevo ? tagCanal(data.extras) : null
+    if (canal) await agregarTagALead(leadId, canal)
 
     // Tag con la landing de origen, visible en inbox y pipeline
     const tagId = await ensureTag(data.source)

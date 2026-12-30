@@ -4,14 +4,17 @@
  * El webhook asocia la reserva al lead y guarda la fecha en customFields; si se
  * cancela, la saca.
  */
-import { and, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '@/db'
-import { activityLog, contacts, conversations, leads, leadTags, tags } from '@/db/schema'
+import { activityLog, clientes, contacts, conversations, leads, leadTags, pipelineStages, tags } from '@/db/schema'
 import { dejarNotaInternaBot } from '@/lib/claude/bot-alertas'
+import { assignLeadByRule } from '@/lib/assignment'
+import { asegurarConversacionLead } from '@/lib/inbox/conversacion-lead'
 import { publishCrmEvent } from '@/lib/realtime/broker'
-import { toWhatsappE164 } from '@/lib/whatsapp/phone'
+import { toWhatsappE164, ultimos10 } from '@/lib/whatsapp/phone'
 import { TAG_REUNION_AGENDADA } from './camino'
+import { TAG_POR_CANAL } from './canal'
 import { agregarTagALead } from './tags'
 
 export const eventoCalendlySchema = z.object({
@@ -19,6 +22,7 @@ export const eventoCalendlySchema = z.object({
   payload: z.object({
     uri: z.string().min(1),
     email: z.string().nullish(),
+    name: z.string().nullish(),
     rescheduled: z.boolean().nullish(),
     questions_and_answers: z
       .array(z.object({ question: z.string().nullish(), answer: z.string().nullish() }))
@@ -43,6 +47,11 @@ function fechaAR(iso: string): string {
   }).format(new Date(iso))
 }
 
+const contactoDe = (p: Reserva) => {
+  const tel = p.questions_and_answers?.find((q) => /whats|tel[eé]fono|celular/i.test(q.question ?? ''))?.answer
+  return { phone: toWhatsappE164(tel), email: p.email?.trim().toLowerCase() || null }
+}
+
 /** Por id (la web lo manda en utm_content), si no por WhatsApp y si no por mail. */
 async function buscarLead(p: Reserva): Promise<Lead | null> {
   const id = p.tracking?.utm_content
@@ -50,9 +59,7 @@ async function buscarLead(p: Reserva): Promise<Lead | null> {
     const lead = await db.query.leads.findFirst({ where: and(eq(leads.id, id), isNull(leads.deletedAt)) })
     if (lead) return lead
   }
-  const respuestaTel = p.questions_and_answers?.find((q) => /whats|tel[eé]fono|celular/i.test(q.question ?? ''))?.answer
-  const phone = toWhatsappE164(respuestaTel)
-  const email = p.email?.trim().toLowerCase()
+  const { phone, email } = contactoDe(p)
   const criterios = [
     phone ? eq(contacts.phone, phone) : null,
     email ? sql`lower(${contacts.email}) = ${email}` : null,
@@ -69,6 +76,48 @@ async function buscarLead(p: Reserva): Promise<Lead | null> {
     if (fila) return fila.lead
   }
   return null
+}
+
+/**
+ * Reservó sin haber pasado por el formulario ni por WhatsApp: se crea el lead.
+ * Si el teléfono es de un cliente, no: ya está cargado como cliente.
+ */
+async function crearLeadDesdeReserva(p: Reserva): Promise<Lead | null> {
+  const { phone, email } = contactoDe(p)
+  if (!phone && !email) return null
+  if (phone) {
+    const cliente = await db.query.clientes.findFirst({
+      where: and(
+        isNull(clientes.deletedAt),
+        sql`right(regexp_replace(${clientes.telefono}, '[^0-9]', '', 'g'), 10) = ${ultimos10(phone)}`,
+      ),
+      columns: { id: true },
+    })
+    if (cliente) return null
+  }
+  const etapa = await db.query.pipelineStages.findFirst({ where: eq(pipelineStages.slug, 'nuevo') })
+    ?? await db.query.pipelineStages.findFirst({ orderBy: [asc(pipelineStages.position)] })
+  if (!etapa) throw new Error('Pipeline no configurado')
+
+  let contacto = phone ? await db.query.contacts.findFirst({ where: eq(contacts.phone, phone) }) : undefined
+  if (!contacto) {
+    const nombre = p.name?.trim().slice(0, 200) || email || phone!
+    contacto = (await db.insert(contacts).values({ name: nombre, phone, email }).returning())[0]!
+  }
+  const proyecto = p.questions_and_answers?.map((q) => q.answer?.trim()).filter(Boolean).join('\n').slice(0, 2000)
+  const [lead] = await db.insert(leads).values({
+    contactId: contacto.id,
+    stageId: etapa.id,
+    assignedTo: await assignLeadByRule(),
+    source: 'manual',
+    notes: ['Reservó una reunión directo en Calendly, sin pasar por el formulario.', proyecto].filter(Boolean).join('\n\n'),
+    customFields: { canal_origen: 'Calendly directo' },
+    botEnabled: true,
+  }).returning()
+  await db.insert(activityLog).values({ leadId: lead!.id, action: 'lead_created', metadata: { source: 'calendly' } })
+  await agregarTagALead(lead!.id, TAG_POR_CANAL['Calendly directo'])
+  if (phone) await asegurarConversacionLead(lead!.id, phone)
+  return lead!
 }
 
 async function anotar(lead: Lead, motivo: string, texto: string): Promise<void> {
@@ -97,6 +146,7 @@ export async function procesarEventoCalendly(evento: EventoCalendly): Promise<Re
   if (event !== 'invitee.created' && event !== 'invitee.canceled') return 'ignorado'
 
   const lead = await buscarLead(payload)
+    ?? (event === 'invitee.created' ? await crearLeadDesdeReserva(payload) : null)
   if (!lead) return 'sin_lead'
   const inicio = payload.scheduled_event.start_time
 

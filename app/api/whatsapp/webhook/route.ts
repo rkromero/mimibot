@@ -6,6 +6,8 @@ import { estadoMasAvanzado } from '@/lib/whatsapp/estado-mensaje'
 import { manejarRespuestaDelContacto } from '@/lib/followup/engine'
 import { ultimos10 } from '@/lib/whatsapp/phone'
 import { getWaSecrets } from '@/lib/whatsapp/client'
+import { origenWhatsapp, tagCanal } from '@/lib/leads/canal'
+import { agregarTagALead } from '@/lib/leads/tags'
 import { waWebhookSchema, type WaWebhookPayload, type WaMessage } from '@/lib/validations/webhook'
 import { db } from '@/db'
 import { leads, contacts, conversations, messages, activityLog, pipelineStages, clientes } from '@/db/schema'
@@ -223,6 +225,7 @@ async function handleInboundMessage(params: {
         leadUpdatedAt: leads.updatedAt,
         notes: leads.notes,
         productInterest: leads.productInterest,
+        customFields: leads.customFields,
       })
       .from(conversations)
       .innerJoin(leads, eq(conversations.leadId, leads.id))
@@ -237,12 +240,14 @@ async function handleInboundMessage(params: {
       ? `Volvió a escribir por WhatsApp ${diasDesdeCierre} día(s) después de cerrarse el lead anterior. La conversación conserva el historial previo.`
       : null
 
+    const origen = origenWhatsapp(msg.referral, convPrevia?.customFields)
     const [newLead] = await db
       .insert(leads)
       .values({
         contactId: contact.id,
         stageId: firstStage.id,
         source: 'whatsapp',
+        customFields: origen,
         botEnabled: true,
         ...(convPrevia ? { productInterest: convPrevia.productInterest, notes: notasReapertura } : {}),
       })
@@ -253,6 +258,9 @@ async function handleInboundMessage(params: {
       action: 'lead_created',
       metadata: { source: 'whatsapp', phone: contactPhone, ...(convPrevia ? { reaperturaDeLead: convPrevia.leadId } : {}) },
     })
+
+    const etiquetaCanal = tagCanal(origen)
+    if (etiquetaCanal) await agregarTagALead(newLead!.id, etiquetaCanal)
 
     if (convPrevia) {
       await db

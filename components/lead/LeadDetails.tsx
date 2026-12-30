@@ -24,6 +24,10 @@ type EditableField =
 export default function LeadDetails({ lead }: Props) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<EditableField | null>(null)
+  const campo = (clave: string): string | null => {
+    const v = (lead.customFields as Record<string, unknown> | null)?.[clave]
+    return typeof v === 'string' && v ? v : null
+  }
   const [values, setValues] = useState({
     empresa: lead.empresa ?? '',
     budget: lead.budget ?? '',
@@ -74,6 +78,11 @@ export default function LeadDetails({ lead }: Props) {
           onCancel={() => setEditing(null)}
         />
         <Row label="Fuente" value={sourceLabel(lead.source)} />
+        {campo('canal_origen') && <Row label="Llegó desde" value={campo('canal_origen')!} />}
+        {campo('utm_campaign') && <Row label="Campaña" value={campo('utm_campaign')!} />}
+        {(campo('utm_content') ?? campo('anuncio_titulo')) && (
+          <Row label="Anuncio" value={(campo('utm_content') ?? campo('anuncio_titulo'))!} />
+        )}
         <Row label="Creado" value={relativeTime(lead.createdAt)} />
         {lead.lastContactedAt && (
           <Row label="Último contacto" value={relativeTime(lead.lastContactedAt)} />

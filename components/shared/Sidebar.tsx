@@ -71,6 +71,7 @@ const RAW_GROUPS: Array<{ label: string; items: NavItem[] }> = [
       { href: '/dashboard', label: 'Mi Dashboard', icon: BarChart3, roles: ['agent', 'vendedor', 'rtv'] },
       { href: '/admin/dashboard', label: 'Dashboard', icon: BarChart3, roles: ['admin', 'gerente'] },
       { href: '/admin/tablero', label: 'Tablero de comando', icon: Gauge, roles: ['admin'] },
+      { href: '/admin/fuentes', label: 'Fuentes de leads', icon: Megaphone, roles: ['admin'] },
       { href: '/admin/metas', label: 'Metas', icon: Target, roles: ['admin', 'gerente'] },
       { href: '/reportes/morosos', label: 'Morosos', icon: TrendingDown, roles: ALL_ROLES },
     ],
