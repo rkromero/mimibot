@@ -89,7 +89,7 @@ import { sendTextMessage, sendMediaMessage } from '@/lib/whatsapp/client'
 import { enviarPushAUsuarios } from '@/lib/push/web-push'
 import { processBotTurn } from '@/lib/claude/bot'
 import { procesarTurnoPostPropuesta } from '@/lib/claude/bot-post-propuesta'
-import { RESPUESTA_PIDE_REUNION } from '@/lib/claude/bot-handoff'
+import { RESPUESTA_LINK_REUNION, RESPUESTA_PIDE_REUNION } from '@/lib/claude/bot-handoff'
 
 const mockFindLead = db.query.leads.findFirst as ReturnType<typeof vi.fn>
 const mockFindConfig = db.query.botConfig.findFirst as ReturnType<typeof vi.fn>
@@ -550,6 +550,21 @@ describe('processBotTurn', () => {
     await processBotTurn(baseParams)
 
     expect(mockSendMedia).toHaveBeenCalledOnce()
+  })
+
+  it('pide una reunión: manda el link de la agenda', async () => {
+    mockFindLead.mockResolvedValue(leadActivo())
+    mockFindConfig.mockResolvedValue(configBase)
+    mockFindMessages.mockResolvedValue(historial('podemos tener una reunión?'))
+    mockFindStages.mockResolvedValue([])
+    const { inserts } = instalarCadenas()
+
+    await processBotTurn(baseParams)
+
+    expect(mockClaudeCreate).not.toHaveBeenCalled()
+    expect(mockSendText).toHaveBeenCalledExactlyOnceWith('+5491123456789', RESPUESTA_LINK_REUNION)
+    expect(RESPUESTA_LINK_REUNION).toContain('https://calendly.com/alipro/reunion')
+    expect(tagAgregado(inserts(), 'pide-reunion')).toBeDefined()
   })
 
   it('pide una llamada: handoff inmediato sin Claude, tag pide-reunion y push', async () => {

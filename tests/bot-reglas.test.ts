@@ -9,6 +9,8 @@ import {
   DIRECCION_FABRICA,
   detectarPedidoMedios,
   detectarPedidoReunion,
+  pideReunionAgendable,
+  LINK_REUNION,
   elegirMedios,
   extraerSenales,
   reemplazarPlazoPropuesta,
@@ -85,6 +87,18 @@ describe('detectarPedidoReunion', () => {
   })
 })
 
+describe('pideReunionAgendable', () => {
+  it.each(['podemos coordinar una reunión', 'hacemos un meet?', 'una videollamada puede ser', 'podemos reunirnos?'])(
+    'manda el link con "%s"', (t) => {
+      expect(pideReunionAgendable(t)).toBe(true)
+      expect(detectarPedidoReunion(t)).toBe(true)
+    })
+
+  it.each(['me pueden llamar?', 'quisiera visitar la planta', 'quiero 300 alfajores', null])('no con "%s"', (t) => {
+    expect(pideReunionAgendable(t)).toBe(false)
+  })
+})
+
 describe('detectarPedidoMedios', () => {
   it('pedir fotos sin más va a producto terminado', () => {
     expect(detectarPedidoMedios('me mandás fotos?')).toEqual(['producto_terminado'])
@@ -143,6 +157,7 @@ describe('datos fijos de la fábrica', () => {
     expect(s).toContain('cristal (transparente) o negro liso. NO existe film blanco')
     expect(s).toContain(`La planta está en ${DIRECCION_FABRICA}. Es la ÚNICA dirección`)
     expect(DIRECCION_FABRICA).toBe('José Ignacio de la Rosa 6276, Mataderos, CABA')
+    expect(s).toContain(LINK_REUNION)
     expect(s).toContain('NO hacemos nada congelado')
     expect(s).toContain('SOLO baño de repostería, nunca cobertura de chocolate')
     expect(s).toContain('aclaralo únicamente si te preguntan')

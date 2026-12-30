@@ -100,6 +100,14 @@ export function detectarPedidoReunion(texto: string | null | undefined): boolean
   return RE_REUNION.some((re) => re.test(t))
 }
 
+const RE_REUNION_AGENDABLE =
+  /\breuni[oó]n(?:es)?\b|\breunirnos\b|\bjuntarnos\b|\bjuntarme\b|\bvideo ?llamada\b|\bmeet\b|\bzoom\b/i
+
+/** Pide una reunión o videollamada: se agenda con el link. Una llamada o una visita las coordina el equipo. */
+export function pideReunionAgendable(texto: string | null | undefined): boolean {
+  return Boolean(texto) && RE_REUNION_AGENDABLE.test(texto!.normalize('NFC'))
+}
+
 const RE_PIDE_FOTO =
   /\b(fotos?|fotitos?|im[aá]ge?n(?:es)?|videos?|ver (?:el|los|un|una|c[oó]mo (?:es|son|queda|quedan))|mostr(?:ame|arme|ar|an)|muestra(?:s|me)?|cat[aá]logo)\b/i
 
@@ -164,6 +172,9 @@ export function elegirMedios(
 
 /** Única dirección de la planta. El modelo tiende a inventar otras si no se la damos. */
 export const DIRECCION_FABRICA = 'José Ignacio de la Rosa 6276, Mataderos, CABA'
+
+/** Agenda de Calendly para reunirse por videollamada. */
+export const LINK_REUNION = 'https://calendly.com/alipro/reunion'
 
 /** Productos que no se hacen por ahora, además de los que se cargan en Ajustes → Bot. */
 export const PRODUCTOS_EXCLUIDOS_FIJOS: readonly string[] = ['productos congelados']
@@ -231,6 +242,8 @@ export function armarSeccionDatosFijos(): string {
       'oficina", "te paso una nueva propuesta en 72 hs", "la muestra ya salió" ni nombres a otra persona que lo va a ' +
       'llamar (vos sos Teo). Si piden una llamada, fotos que no tenés o algo que tiene que hacer el equipo, decí que le ' +
       'pasás el pedido al equipo y que le responden por este chat.',
+    `- Si piden una reunión o videollamada, pasales este link para que elijan día y horario: ${LINK_REUNION} . Escribilo ` +
+      'tal cual, no inventes otro ni propongas horarios vos. Solo si lo piden: no lo ofrezcas por tu cuenta.',
     '- Si el cliente ya confirmó algo (packaging, inversión, cantidad), no se lo vuelvas a preguntar. Un "te cierra?" por ' +
       'tema, una sola vez.',
     '- Nunca escribas notas internas, instrucciones ni texto entre corchetes: todo lo que escribís lo lee el cliente.',

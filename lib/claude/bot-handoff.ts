@@ -14,11 +14,16 @@ import { extraerEmpresa, extraerScore } from './bot-context'
 import { alertarEquipoBot, dejarNotaInternaBot } from './bot-alertas'
 import { crearPropuestaAutomatica, type ConfigPropuestaAutomatica } from './bot-propuesta'
 import { datosFormularioLead } from './bot-cotizacion'
+import { LINK_REUNION, pideReunionAgendable } from './bot-reglas'
 import type { LeadConContacto } from './bot'
 
-/** Respuesta fija cuando la persona pide que la llamen / una visita / una reunión. */
+/** Respuesta fija cuando la persona pide que la llamen o una visita. */
 export const RESPUESTA_PIDE_REUNION =
   '¡Dale! Le paso tu pedido a alguien del equipo para que te contacte y coordinen. Te escriben a la brevedad.'
+
+/** Respuesta fija cuando pide una reunión o videollamada: la agenda sola. */
+export const RESPUESTA_LINK_REUNION =
+  `¡Dale! Elegí acá el día y el horario que te queden bien para la reunión: ${LINK_REUNION}`
 
 export async function qualifyAndAssign(
   leadId: string,
@@ -160,7 +165,8 @@ export async function pausarBotPorPropuestaEnviada(
 }
 
 /**
- * La persona pide que la llamen, una visita o una reunión: respuesta corta,
+ * La persona pide que la llamen, una visita o una reunión: respuesta corta
+ * (con el link de la agenda si es una reunión o videollamada),
  * handoff inmediato con etiqueta "pide-reunion" y push al asignado.
  */
 export async function derivarPorPedidoDeReunion(
@@ -169,12 +175,14 @@ export async function derivarPorPedidoDeReunion(
   contactPhone: string,
   mensajeDelUsuario: string,
 ): Promise<void> {
+  const conLink = pideReunionAgendable(mensajeDelUsuario)
+  const respuesta = conLink ? RESPUESTA_LINK_REUNION : RESPUESTA_PIDE_REUNION
   await db.insert(messages).values({
     conversationId,
     direction: 'outbound',
     senderType: 'bot',
     contentType: 'text',
-    body: RESPUESTA_PIDE_REUNION,
+    body: respuesta,
     isRead: true,
     sentAt: new Date(),
   })
@@ -189,14 +197,14 @@ export async function derivarPorPedidoDeReunion(
     .set({ botTurnCount: (lead.botTurnCount ?? 0) + 1, updatedAt: new Date() })
     .where(eq(leads.id, lead.id))
   try {
-    await sendTextMessage(contactPhone, RESPUESTA_PIDE_REUNION)
+    await sendTextMessage(contactPhone, respuesta)
   } catch (err) {
     console.error('[bot] Error enviando mensaje por WhatsApp:', err)
   }
 
   const pedido = mensajeDelUsuario.replace(/\s+/g, ' ').trim().slice(0, 200)
-  const resumen = `Pide llamada / visita / reunión. Mensaje: "${pedido}"`
-  const agentId = await qualifyAndAssign(lead.id, conversationId, RESPUESTA_PIDE_REUNION, resumen)
+  const resumen = `Pide llamada / visita / reunión.${conLink ? ' El bot le mandó el link de la agenda.' : ''} Mensaje: "${pedido}"`
+  const agentId = await qualifyAndAssign(lead.id, conversationId, respuesta, resumen)
   try {
     await agregarTagALead(lead.id, TAG_PIDE_REUNION, { motivo: 'bot: pide llamada / visita / reunión' })
   } catch (err) {
@@ -205,7 +213,7 @@ export async function derivarPorPedidoDeReunion(
   await alertarEquipoBot({
     conversationId,
     assignedTo: agentId ?? lead.assignedTo ?? null,
-    titulo: `${lead.contact?.name ?? 'Un lead'} pide que lo contacten`,
+    titulo: `${lead.contact?.name ?? 'Un lead'} ${conLink ? 'pidió una reunión: tiene el link' : 'pide que lo contacten'}`,
     cuerpo: pedido || 'Pide llamada, visita o reunión. Contactalo ahora.',
   })
 }
