@@ -7,12 +7,17 @@ import { auth } from '@/lib/auth'
 import { db } from '@/db'
 import { propuestas } from '@/db/schema'
 import { eq, and, isNull } from 'drizzle-orm'
-import { canAccessLead } from '@/lib/authz'
+import { canAccessPropuesta } from '@/lib/authz/propuestas'
 import { toApiError, NotFoundError, ValidationError } from '@/lib/errors'
 import { generarPropuestaPdf } from '@/lib/pdf/propuesta.service'
 import { formatNumeroPropuesta } from '@/lib/pdf/propuesta.template'
 import { validateUuidParam } from '@/lib/api/validate-params'
-import { enviarPropuestaPorWhatsapp, registrarEnvioPropuesta } from '@/lib/cotizador/enviar-propuesta.service'
+import {
+  enviarPropuestaAClientePorWhatsapp,
+  enviarPropuestaPorWhatsapp,
+  marcarPropuestaEnviada,
+  registrarEnvioPropuesta,
+} from '@/lib/cotizador/enviar-propuesta.service'
 
 const enviarSchema = z.object({
   via: z.enum(['descarga', 'whatsapp', 'email'], {
@@ -24,6 +29,7 @@ const enviarSchema = z.object({
 // lead), por email (Resend con el PDF adjunto) o registro de descarga manual.
 // Cualquiera de las tres pasa la propuesta a 'enviada', deja actividad y
 // mueve el lead a la etapa "Propuesta enviada" (lib/cotizador/enviar-propuesta.service.ts).
+// Si es de un cliente solo cambia el estado: no hay etapa ni seguimiento.
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -44,15 +50,35 @@ export async function POST(
 
     const propuesta = await db.query.propuestas.findFirst({
       where: and(eq(propuestas.id, id), isNull(propuestas.deletedAt)),
-      columns: { id: true, leadId: true, numero: true, estado: true },
-      with: { lead: { with: { contact: true } } },
+      columns: { id: true, leadId: true, clienteId: true, numero: true, estado: true },
+      with: {
+        lead: { with: { contact: true } },
+        cliente: { columns: { nombre: true, email: true } },
+      },
     })
     if (!propuesta) throw new NotFoundError('Propuesta')
-    await canAccessLead(session.user, propuesta.leadId)
+    await canAccessPropuesta(session.user, propuesta)
 
     // Genera el PDF desde el snapshot congelado (409 si pendiente_aprobacion)
     const pdf = await generarPropuestaPdf(id)
     const numeroFmt = formatNumeroPropuesta(pdf.numero)
+
+    if (propuesta.clienteId) {
+      if (parsed.data.via === 'whatsapp') {
+        await enviarPropuestaAClientePorWhatsapp(propuesta.clienteId, pdf, numeroFmt, session.user.id)
+      } else if (parsed.data.via === 'email') {
+        await enviarPorEmail(
+          propuesta.cliente?.email ?? null,
+          propuesta.cliente?.nombre ?? '',
+          pdf.buffer,
+          pdf.filename,
+          numeroFmt,
+        )
+      }
+      await marcarPropuestaEnviada(id)
+      return NextResponse.json({ data: { via: parsed.data.via, estado: 'enviada', etapaMovida: false } })
+    }
+    if (!propuesta.leadId || !propuesta.lead) throw new NotFoundError('Propuesta')
 
     if (parsed.data.via === 'whatsapp') {
       await enviarPropuestaPorWhatsapp(propuesta.leadId, pdf.buffer, pdf.filename, numeroFmt, {
@@ -96,7 +122,7 @@ async function enviarPorEmail(
   numeroFmt: string,
 ): Promise<void> {
   if (!email) {
-    throw new ValidationError('El lead no tiene email cargado para enviar la propuesta')
+    throw new ValidationError('No hay un email cargado para enviar la propuesta')
   }
   if (!process.env['RESEND_API_KEY']) {
     throw new ValidationError('RESEND_API_KEY no está configurada')

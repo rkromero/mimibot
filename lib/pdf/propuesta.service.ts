@@ -4,6 +4,7 @@ import { db } from '@/db'
 import { propuestas, empresaConfig } from '@/db/schema'
 import { eq, and, isNull } from 'drizzle-orm'
 import { NotFoundError, ConflictError } from '@/lib/errors'
+import { limpiarEmpresa, nombrePersona } from '@/lib/clientes/nombre'
 import {
   propuestaSnapshotPdfSchema,
   propuestaResultadoSchema,
@@ -35,7 +36,7 @@ export type GenerarPropuestaPdfResult = {
   buffer: Buffer
   numero: number
   filename: string
-  leadId: string
+  leadId: string | null
   estado: PropuestaRow['estado']
 }
 
@@ -78,11 +79,43 @@ export function armarDatosPropuestaPdf(
   }
 }
 
+type DestinatarioPropuesta = {
+  lead: { empresa: string | null; customFields: unknown; contact: ContactoLead } | null
+  cliente?: {
+    nombre: string
+    apellido: string
+    empresa: string | null
+    telefono: string | null
+    email: string | null
+  } | null
+}
+
+/** A nombre de quién sale el PDF: el cliente, o el contacto del lead. */
+function datosDestinatario({ lead, cliente }: DestinatarioPropuesta): { contacto: ContactoLead; empresa: string | null } {
+  if (cliente) {
+    // Los clientes convertidos de un lead sin apellido lo tienen cargado como "-"
+    const apellido = cliente.apellido.trim() === '-' ? null : cliente.apellido
+    return {
+      contacto: { name: nombrePersona({ nombre: cliente.nombre, apellido }), phone: cliente.telefono, email: cliente.email },
+      empresa: limpiarEmpresa(cliente.empresa),
+    }
+  }
+  if (!lead) throw new NotFoundError('Destinatario de la propuesta')
+
+  // Empresa / marca del lead (columna propia; customFields.empresa es el
+  // dato viejo de las landings, por si algún lead no se migró)
+  const customFields = (lead.customFields ?? {}) as Record<string, unknown>
+  const empresa =
+    lead.empresa?.trim() || (typeof customFields['empresa'] === 'string' ? customFields['empresa'] : null)
+  return { contacto: lead.contact, empresa }
+}
+
 export async function generarPropuestaPdf(propuestaId: string): Promise<GenerarPropuestaPdfResult> {
   const propuesta = await db.query.propuestas.findFirst({
     where: and(eq(propuestas.id, propuestaId), isNull(propuestas.deletedAt)),
     with: {
       lead: { with: { contact: true } },
+      cliente: { columns: { nombre: true, apellido: true, empresa: true, telefono: true, email: true } },
       creadoPor: { columns: { name: true } },
     },
   })
@@ -100,21 +133,12 @@ export async function generarPropuestaPdf(propuestaId: string): Promise<GenerarP
     .where(eq(empresaConfig.id, 1))
     .limit(1)
 
-  // Empresa / marca del lead (columna propia; customFields.empresa es el
-  // dato viejo de las landings, por si algún lead no se migró)
-  const customFields = (propuesta.lead.customFields ?? {}) as Record<string, unknown>
-  const empresaLead =
-    propuesta.lead.empresa?.trim() ||
-    (typeof customFields['empresa'] === 'string' ? customFields['empresa'] : null)
+  const destinatario = datosDestinatario(propuesta)
 
   const data = armarDatosPropuestaPdf(
     propuesta,
-    {
-      name: propuesta.lead.contact.name,
-      phone: propuesta.lead.contact.phone,
-      email: propuesta.lead.contact.email,
-    },
-    empresaLead,
+    destinatario.contacto,
+    destinatario.empresa,
     propuesta.creadoPor.name ?? 'Vendedor',
     {
       nombre: config?.nombre || 'ALIPRO',

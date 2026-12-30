@@ -48,7 +48,18 @@ function margenColorClass(margenReal: number, objetivoPct: number): string {
   return 'text-green-600 dark:text-green-400'
 }
 
-type PropuestaResumen = {
+/** A quién se le cotiza: un lead o alguien que ya es cliente. */
+export type DestinoPropuesta = { tipo: 'lead' | 'cliente'; id: string }
+
+function urlPropuestas(destino: DestinoPropuesta): string {
+  return `/api/${destino.tipo === 'cliente' ? 'clientes' : 'leads'}/${destino.id}/propuestas`
+}
+
+function keyPropuestas(destino: DestinoPropuesta): [string, string] {
+  return [`${destino.tipo}-propuestas`, destino.id]
+}
+
+export type PropuestaResumen = {
   id: string
   numero: number
   fecha: string
@@ -143,12 +154,21 @@ export default function CotizadorLead({
         />
         <UltimoSeguimientoButton leadId={leadId} seguimiento={seguimiento} mobile={mobile} />
       </div>
-      {showModal && <CotizarModal leadId={leadId} onClose={() => setShowModal(false)} />}
+      {showModal && <CotizarModal destino={{ tipo: 'lead', id: leadId }} onClose={() => setShowModal(false)} />}
     </>
   )
 }
 
-function CotizarModal({ leadId, onClose }: { leadId: string; onClose: () => void }) {
+export function CotizarModal({
+  destino,
+  onClose,
+  onCreada,
+}: {
+  destino: DestinoPropuesta
+  onClose: () => void
+  /** La propuesta se creó (no se llama si cancela) */
+  onCreada?: () => void
+}) {
   const queryClient = useQueryClient()
   const toast = useToast()
 
@@ -211,12 +231,21 @@ function CotizarModal({ leadId, onClose }: { leadId: string; onClose: () => void
     placeholderData: (prev) => prev,
   })
 
+  // Lo que se guarda es lo que está calculado en pantalla: mientras el cálculo
+  // no alcance a lo último que se tipeó, no se puede confirmar.
+  const calculoAlDia =
+    !isFetching &&
+    debounced.cantidad === cantidad &&
+    debounced.gramaje === gramaje &&
+    debounced.packaging === packaging &&
+    debounced.descuento === descuento
+
   async function handleConfirmar() {
-    if (!input) return
+    if (!input || !calculoAlDia) return
     setSaveError(null)
     setIsSaving(true)
     try {
-      const res = await fetch(`/api/leads/${leadId}/propuestas`, {
+      const res = await fetch(urlPropuestas(destino), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
@@ -226,12 +255,13 @@ function CotizarModal({ leadId, onClose }: { leadId: string; onClose: () => void
         setSaveError(json.error ?? 'Error al crear la propuesta')
         return
       }
-      void queryClient.invalidateQueries({ queryKey: ['lead-propuestas', leadId] })
+      void queryClient.invalidateQueries({ queryKey: keyPropuestas(destino) })
       toast.success(
         json.data.estado === 'pendiente_aprobacion'
           ? `Propuesta #${json.data.numero} creada — pendiente de aprobación`
           : `Propuesta #${json.data.numero} creada`,
       )
+      onCreada?.()
       onClose()
     } catch {
       setSaveError('Error de conexión')
@@ -372,7 +402,7 @@ function CotizarModal({ leadId, onClose }: { leadId: string; onClose: () => void
         <div className="flex gap-2 mt-4">
           <button
             onClick={handleConfirmar}
-            disabled={isSaving || !input || !preview}
+            disabled={isSaving || !input || !preview || !calculoAlDia}
             className="px-4 py-1.5 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
           >
             {isSaving ? 'Creando...' : 'Crear propuesta'}
@@ -389,7 +419,20 @@ function CotizarModal({ leadId, onClose }: { leadId: string; onClose: () => void
   )
 }
 
-export function PropuestasList({ leadId, mobile }: { leadId: string; mobile?: boolean }) {
+/** Propuestas de un lead o cliente. Comparte caché entre todos los lugares que las muestran. */
+export function usePropuestas(destino: DestinoPropuesta) {
+  return useQuery<PropuestaResumen[]>({
+    queryKey: keyPropuestas(destino),
+    queryFn: async () => {
+      const res = await fetch(urlPropuestas(destino))
+      if (!res.ok) throw new Error('Error al cargar propuestas')
+      const json = await res.json() as { data: PropuestaResumen[] }
+      return json.data
+    },
+  })
+}
+
+export function PropuestasList({ destino, mobile }: { destino: DestinoPropuesta; mobile?: boolean }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [enviando, setEnviando] = useState<string | null>(null)
@@ -400,15 +443,12 @@ export function PropuestasList({ leadId, mobile }: { leadId: string; mobile?: bo
   const { data: session } = useSession()
   const esAdmin = session?.user?.role === 'admin'
 
-  const { data: propuestas = [], isLoading } = useQuery<PropuestaResumen[]>({
-    queryKey: ['lead-propuestas', leadId],
-    queryFn: async () => {
-      const res = await fetch(`/api/leads/${leadId}/propuestas`)
-      if (!res.ok) throw new Error('Error al cargar propuestas')
-      const json = await res.json() as { data: PropuestaResumen[] }
-      return json.data
-    },
-  })
+  const { data: propuestas = [], isLoading } = usePropuestas(destino)
+
+  function refrescar() {
+    void queryClient.invalidateQueries({ queryKey: keyPropuestas(destino) })
+    if (destino.tipo === 'lead') void queryClient.invalidateQueries({ queryKey: ['activity', destino.id] })
+  }
 
   async function registrarEnvio(propuestaId: string, via: 'descarga' | 'whatsapp' | 'email') {
     setEnviando(`${propuestaId}:${via}`)
@@ -423,13 +463,14 @@ export function PropuestasList({ leadId, mobile }: { leadId: string; mobile?: bo
         toast.error(json.error ?? 'Error al enviar la propuesta')
         return
       }
-      void queryClient.invalidateQueries({ queryKey: ['lead-propuestas', leadId] })
-      void queryClient.invalidateQueries({ queryKey: ['activity', leadId] })
+      refrescar()
       // El lead pasa a "Propuesta enviada": refrescar panel y kanban
-      void queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
-      void queryClient.invalidateQueries({ queryKey: ['leads-list'] })
-      void queryClient.invalidateQueries({ queryKey: ['leads-col'] })
-      void queryClient.invalidateQueries({ queryKey: ['pipeline-stats'] })
+      if (destino.tipo === 'lead') {
+        void queryClient.invalidateQueries({ queryKey: ['lead', destino.id] })
+        void queryClient.invalidateQueries({ queryKey: ['leads-list'] })
+        void queryClient.invalidateQueries({ queryKey: ['leads-col'] })
+        void queryClient.invalidateQueries({ queryKey: ['pipeline-stats'] })
+      }
       toast.success(
         via === 'whatsapp' ? 'Propuesta enviada por WhatsApp'
         : via === 'email' ? 'Propuesta enviada por email'
@@ -461,8 +502,7 @@ export function PropuestasList({ leadId, mobile }: { leadId: string; mobile?: bo
         toast.error(json.error ?? 'Error al resolver la propuesta')
         return
       }
-      void queryClient.invalidateQueries({ queryKey: ['lead-propuestas', leadId] })
-      void queryClient.invalidateQueries({ queryKey: ['activity', leadId] })
+      refrescar()
       toast.success(`Propuesta ${numeroPropuestaFmt(p.numero)} ${estado === 'aprobada' ? 'aprobada' : 'rechazada'}`)
     } catch {
       toast.error('Error de conexión')
@@ -483,8 +523,7 @@ export function PropuestasList({ leadId, mobile }: { leadId: string; mobile?: bo
         setDeleteError(json.error ?? 'Error al eliminar la propuesta')
         return
       }
-      void queryClient.invalidateQueries({ queryKey: ['lead-propuestas', leadId] })
-      void queryClient.invalidateQueries({ queryKey: ['activity', leadId] })
+      refrescar()
       toast.success(`Propuesta ${numeroPropuestaFmt(eliminando.numero)} eliminada`)
       setEliminando(null)
     } catch {

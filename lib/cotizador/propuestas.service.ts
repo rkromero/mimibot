@@ -1,10 +1,11 @@
-import { sql, eq, and, isNull, desc } from 'drizzle-orm'
+import { sql, eq, and, isNull, desc, type SQL } from 'drizzle-orm'
 import { db } from '@/db'
-import { documentCounters, propuestas } from '@/db/schema'
+import { clientes, documentCounters, propuestas } from '@/db/schema'
 import { armarSnapshotCotizador } from '@/lib/cotizador/snapshot'
 import { calcularEscenarios } from '@/lib/cotizador/escenarios'
 import { propuestaResultadoSchema } from '@/lib/validations/cotizador'
 import { addDaysStrAR } from '@/lib/dates'
+import { NotFoundError } from '@/lib/errors'
 import type { CotizacionInput } from '@/lib/cotizador/calculo'
 
 export type Propuesta = typeof propuestas.$inferSelect
@@ -20,12 +21,33 @@ export type PropuestaResumen = {
   total: number
 }
 
+type Destinatario = { leadId: string } | { clienteId: string }
+
+/** Propuesta para un lead. */
+export async function crearPropuesta(leadId: string, input: CotizacionInput, creadoPor: string): Promise<Propuesta> {
+  return insertarPropuesta({ leadId }, input, creadoPor)
+}
+
+/** Propuesta para alguien que ya es cliente (p. ej. pide precio por otro producto). */
+export async function crearPropuestaCliente(
+  clienteId: string,
+  input: CotizacionInput,
+  creadoPor: string,
+): Promise<Propuesta> {
+  const cliente = await db.query.clientes.findFirst({
+    where: and(eq(clientes.id, clienteId), isNull(clientes.deletedAt)),
+    columns: { id: true },
+  })
+  if (!cliente) throw new NotFoundError('Cliente')
+  return insertarPropuesta({ clienteId }, input, creadoPor)
+}
+
 // Crea la propuesta congelando snapshot (parámetros vigentes) y resultado
 // (los 3 escenarios calculados). El número correlativo sale de
 // document_counters con lock FOR UPDATE, igual que remitos y proformas.
 // Si el descuento manual supera el tope, nace en pendiente_aprobacion.
-export async function crearPropuesta(
-  leadId: string,
+async function insertarPropuesta(
+  destinatario: Destinatario,
   input: CotizacionInput,
   creadoPor: string,
 ): Promise<Propuesta> {
@@ -59,7 +81,7 @@ export async function crearPropuesta(
       .insert(propuestas)
       .values({
         numero,
-        leadId,
+        ...destinatario,
         cantidad: input.cantidad,
         gramaje: input.gramaje,
         packaging: input.packaging,
@@ -77,10 +99,18 @@ export async function crearPropuesta(
 }
 
 export async function listarPropuestas(leadId: string): Promise<PropuestaResumen[]> {
+  return listar(eq(propuestas.leadId, leadId))
+}
+
+export async function listarPropuestasCliente(clienteId: string): Promise<PropuestaResumen[]> {
+  return listar(eq(propuestas.clienteId, clienteId))
+}
+
+async function listar(destinatario: SQL): Promise<PropuestaResumen[]> {
   const rows = await db
     .select()
     .from(propuestas)
-    .where(and(eq(propuestas.leadId, leadId), isNull(propuestas.deletedAt)))
+    .where(and(destinatario, isNull(propuestas.deletedAt)))
     .orderBy(desc(propuestas.numero))
 
   return rows.map((r) => {

@@ -10,7 +10,7 @@
  * - Gastos: por fecha del gasto; costo directo / gasto operativo según la
  *   categoría.
  */
-import { and, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import {
   clientes, gastoCategorias, gastos, leads, marcas, metas, movimientosCC,
@@ -222,6 +222,8 @@ async function embudo(rango: Rango) {
     .from(propuestas)
     .where(and(
       isNull(propuestas.deletedAt),
+      // Embudo de leads: las propuestas a quien ya es cliente no cuentan
+      isNotNull(propuestas.leadId),
       eq(propuestas.estado, 'enviada'),
       gte(propuestas.createdAt, rango.desde),
       lt(propuestas.createdAt, rango.hasta),

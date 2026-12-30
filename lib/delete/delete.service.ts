@@ -17,6 +17,7 @@ import {
   leadTags,
   activityLog,
   productos,
+  propuestas,
 } from '@/db/schema'
 import { ValidationError, NotFoundError, ConflictError } from '@/lib/errors'
 import { reconciliarCuentaCliente } from '@/lib/cuenta-corriente/pago.service'
@@ -127,6 +128,9 @@ export async function purgeClienteCompleto(clienteId: string, deletedBy: string)
 
     // 10. Delete historial_territorio_cliente for this client
     await tx.delete(historialTeritorioCliente).where(eq(historialTeritorioCliente.clienteId, clienteId))
+
+    // 10b. Delete propuestas made to this client
+    await tx.delete(propuestas).where(eq(propuestas.clienteId, clienteId))
 
     // 11. Delete the client BEFORE the lead — clientes.leadId references leads.id,
     //     so the lead cannot be deleted while the client row still exists.

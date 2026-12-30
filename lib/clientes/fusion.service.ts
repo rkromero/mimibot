@@ -8,6 +8,7 @@ import {
   historialTeritorioCliente,
   conversations,
   messages,
+  propuestas,
 } from '@/db/schema'
 import { ValidationError, NotFoundError } from '@/lib/errors'
 import { reconciliarCuentaCliente } from '@/lib/cuenta-corriente/pago.service'
@@ -117,6 +118,11 @@ export async function fusionarClientes(targetId: string, sourceId: string): Prom
       .set({ clienteId: targetId })
       .where(eq(historialTeritorioCliente.clienteId, sourceId))
       .returning({ id: historialTeritorioCliente.id })
+
+    await tx
+      .update(propuestas)
+      .set({ clienteId: targetId })
+      .where(eq(propuestas.clienteId, sourceId))
 
     // 2. Conversaciones: índice único parcial por clienteId (un cliente = una
     //    conversación). Si el target no tiene, se repunta la de source; si ambos

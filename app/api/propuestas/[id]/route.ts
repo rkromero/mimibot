@@ -3,7 +3,8 @@ import { auth } from '@/lib/auth'
 import { db } from '@/db'
 import { propuestas, activityLog } from '@/db/schema'
 import { eq, and, isNull } from 'drizzle-orm'
-import { requireAdmin, canAccessLead } from '@/lib/authz'
+import { requireAdmin } from '@/lib/authz'
+import { canAccessPropuesta } from '@/lib/authz/propuestas'
 import { toApiError, NotFoundError, AuthzError } from '@/lib/errors'
 import { updatePropuestaSchema } from '@/lib/validations/cotizador'
 import { validateUuidParam } from '@/lib/api/validate-params'
@@ -78,12 +79,12 @@ export async function DELETE(
 
     const propuesta = await db.query.propuestas.findFirst({
       where: and(eq(propuestas.id, id), isNull(propuestas.deletedAt)),
-      columns: { id: true, numero: true, leadId: true, estado: true, creadoPor: true },
+      columns: { id: true, numero: true, leadId: true, clienteId: true, estado: true, creadoPor: true },
     })
     if (!propuesta) throw new NotFoundError('Propuesta')
 
-    // Vendedor solo sobre sus leads asignados; admin sobre todos
-    await canAccessLead(session.user, propuesta.leadId)
+    // Vendedor solo sobre sus leads y clientes asignados; admin sobre todos
+    await canAccessPropuesta(session.user, propuesta)
 
     if (session.user.role !== 'admin') {
       if (propuesta.creadoPor !== session.user.id) {
@@ -103,12 +104,15 @@ export async function DELETE(
       .set({ deletedAt: new Date(), updatedAt: new Date() })
       .where(eq(propuestas.id, id))
 
-    await db.insert(activityLog).values({
-      leadId: propuesta.leadId,
-      userId: session.user.id,
-      action: 'propuesta_eliminada',
-      metadata: { propuestaId: propuesta.id, numero: propuesta.numero },
-    })
+    // El historial de actividad es del lead; los clientes no tienen
+    if (propuesta.leadId) {
+      await db.insert(activityLog).values({
+        leadId: propuesta.leadId,
+        userId: session.user.id,
+        action: 'propuesta_eliminada',
+        metadata: { propuestaId: propuesta.id, numero: propuesta.numero },
+      })
+    }
 
     return NextResponse.json({ success: true })
   } catch (err) {

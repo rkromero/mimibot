@@ -24,6 +24,7 @@ import TagBadge from '@/components/shared/TagBadge'
 import GradoBadge from '@/components/shared/GradoBadge'
 import { labelMotivoPerdida } from '@/lib/leads/motivos-perdida'
 import CotizadorLead, { PropuestasList } from './CotizadorLead'
+import CotizadorCliente from './CotizadorCliente'
 import MuestraModal from './MuestraModal'
 import AvisoMuestraButton from './AvisoMuestraLead'
 import ResumenLeadChips from './ResumenLeadChips'
@@ -282,6 +283,7 @@ export default function LeadPanel({
       // vive en la hoja "Acciones"; una línea de chips resume el estado.
       inner = (
         <div className="flex flex-col w-full h-full min-h-0">
+          {isClienteMode && clienteId && <CotizadorCliente key={clienteId} clienteId={clienteId} compacto />}
           {!isClienteMode && leadId && lead && (
             <ResumenLeadChips leadId={leadId} lead={lead} onAbrir={() => setAccionesOpen(true)} />
           )}
@@ -317,7 +319,7 @@ export default function LeadPanel({
                   leadName={lead.contact?.name ?? nombre ?? null}
                   mobile
                 />
-                <PropuestasList leadId={leadId} mobile />
+                <PropuestasList destino={{ tipo: 'lead', id: leadId }} mobile />
               </div>
             </BottomSheet>
           )}
@@ -457,6 +459,8 @@ export default function LeadPanel({
               <Row icon={<CreditCard size={12} />} label="CUIT" value={cliente?.cuit} />
             </div>
           </div>
+
+          {clienteId && <CotizadorCliente key={clienteId} clienteId={clienteId} />}
 
           {/* Saldo */}
           <div className="px-4 py-3 border-b border-border">
@@ -678,7 +682,7 @@ export default function LeadPanel({
           seguimiento={lead}
         />
         <EtapaLeadSelector leadId={leadId!} stage={lead.stage} leadName={lead.contact?.name ?? null} />
-        <PropuestasList leadId={leadId!} />
+        <PropuestasList destino={{ tipo: 'lead', id: leadId! }} />
 
         <div className="flex-1 overflow-y-auto">
           <LeadDetails lead={{ ...lead, tags: tagList }} />

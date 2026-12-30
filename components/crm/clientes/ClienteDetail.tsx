@@ -16,6 +16,8 @@ import ActividadesSection from '@/components/crm/actividades/ActividadesSection'
 import ConfirmDeleteModal from '@/components/shared/ConfirmDeleteModal'
 import UnificarClienteModal from './UnificarClienteModal'
 import ClienteChatDrawer from './ClienteChatDrawer'
+import CotizadorCliente from '@/components/lead/CotizadorCliente'
+import { esRolVentas } from '@/lib/authz/roles'
 import { useToast } from '@/components/shared/ToastProvider'
 
 type Props = { id: string }
@@ -97,6 +99,7 @@ export default function ClienteDetail({ id }: Props) {
   const { data: session } = useSession()
   const isAdmin = session?.user?.role === 'admin'
   const canRegisterPago = session?.user?.role === 'admin' || session?.user?.role === 'gerente'
+  const puedeCotizar = canRegisterPago || esRolVentas(session?.user?.role ?? '')
   const queryClient = useQueryClient()
   const router = useRouter()
   const toast = useToast()
@@ -735,6 +738,12 @@ export default function ClienteDetail({ id }: Props) {
     </div>
   )
 
+  const cotizadorSection = puedeCotizar && (
+    <div className="bg-card border border-border rounded-lg overflow-hidden [&>*:last-child]:border-b-0">
+      <CotizadorCliente clienteId={id} />
+    </div>
+  )
+
   const territorioSection = (
     <div className="bg-card border border-border rounded-lg p-4 md:p-5">
       <div className="flex items-center justify-between">
@@ -1077,6 +1086,7 @@ export default function ClienteDetail({ id }: Props) {
         <div className="hidden lg:grid lg:grid-cols-5 gap-6">
           <div className="lg:col-span-2 space-y-6">
             {datosCliente}
+            {cotizadorSection}
             {territorioSection}
             <ActividadesSection
               clienteId={id}
@@ -1099,6 +1109,7 @@ export default function ClienteDetail({ id }: Props) {
         {/* Mobile/tablet: single column */}
         <div className="lg:hidden space-y-4">
           {datosCliente}
+          {cotizadorSection}
           {territorioSection}
           <ActividadesSection
             clienteId={id}

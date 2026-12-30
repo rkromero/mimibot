@@ -1106,7 +1106,9 @@ export const estadoPropuestaEnum = pgEnum('estado_propuesta', [
 export const propuestas = pgTable('propuestas', {
   id: uuid('id').defaultRandom().primaryKey(),
   numero: integer('numero').notNull(),
-  leadId: uuid('lead_id').notNull().references(() => leads.id),
+  /** Destinatario: un lead o un cliente, nunca los dos (check propuestas_destinatario_check) */
+  leadId: uuid('lead_id').references(() => leads.id),
+  clienteId: uuid('cliente_id').references(() => clientes.id),
   cantidad: integer('cantidad').notNull(),
   gramaje: integer('gramaje').notNull(),
   packaging: packagingPropuestaEnum('packaging').notNull(),
@@ -1123,7 +1125,9 @@ export const propuestas = pgTable('propuestas', {
 }, (t) => [
   uniqueIndex('propuestas_numero_idx').on(t.numero),
   index('propuestas_lead_idx').on(t.leadId),
+  index('propuestas_cliente_idx').on(t.clienteId),
   index('propuestas_estado_idx').on(t.estado),
+  check('propuestas_destinatario_check', sql`num_nonnulls(${t.leadId}, ${t.clienteId}) = 1`),
 ])
 
 export const gastos = pgTable('gastos', {

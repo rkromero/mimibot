@@ -175,6 +175,7 @@ describe('armarDatosPropuestaPdf — solo del snapshot congelado', () => {
     id: 'prop-1',
     numero: 42,
     leadId: 'lead-1',
+    clienteId: null,
     cantidad: 1000,
     gramaje: 60,
     packaging: 'cristal',

@@ -234,6 +234,7 @@ export const recetaItemsRelations = relations(recetaItems, ({ one }) => ({
 
 export const propuestasRelations = relations(propuestas, ({ one }) => ({
   lead: one(leads, { fields: [propuestas.leadId], references: [leads.id] }),
+  cliente: one(clientes, { fields: [propuestas.clienteId], references: [clientes.id] }),
   creadoPor: one(users, { fields: [propuestas.creadoPor], references: [users.id], relationName: 'propuestasCreadas' }),
   aprobadoPor: one(users, { fields: [propuestas.aprobadoPor], references: [users.id], relationName: 'propuestasAprobadas' }),
 }))

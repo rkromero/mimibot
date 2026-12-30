@@ -16,6 +16,7 @@ import { programarSeguimientoPropuesta } from '@/lib/followup/engine'
 import { envioDisparaSeguimiento } from '@/lib/followup/propuesta'
 import { onPropuestaEnviada } from '@/lib/leads/propuesta-enviada'
 import { activarModoPostPropuesta } from '@/lib/claude/bot-post-propuesta'
+import { enviarArchivoAlCliente, prepararEnvioAlCliente } from '@/lib/pedidos/enviar-archivo-cliente'
 
 export type ViaEnvioPropuesta = 'descarga' | 'whatsapp' | 'email'
 
@@ -79,6 +80,41 @@ export async function enviarPropuestaPorWhatsapp(
   )
 }
 
+const MENSAJE_VENTANA_CERRADA_PROPUESTA =
+  'Pasaron más de 24 hs desde el último mensaje del cliente: WhatsApp no deja mandar documentos. ' +
+  'Mandale una plantilla desde el chat y, cuando responda, enviá la propuesta. ' +
+  'También podés descargarla o mandarla por email.'
+
+/**
+ * Propuesta a un cliente por WhatsApp. Verifica la ventana de 24 hs antes de
+ * mandar: un cliente puede llevar semanas sin escribir, y Meta acepta el
+ * documento pero después no lo entrega.
+ */
+export async function enviarPropuestaAClientePorWhatsapp(
+  clienteId: string,
+  pdf: { buffer: Buffer; filename: string },
+  numeroFmt: string,
+  userId: string,
+): Promise<void> {
+  const destino = await prepararEnvioAlCliente(clienteId, MENSAJE_VENTANA_CERRADA_PROPUESTA)
+  await enviarArchivoAlCliente(
+    destino,
+    { buffer: pdf.buffer, mimeType: 'application/pdf', filename: pdf.filename, caption: `Propuesta ${numeroFmt}` },
+    userId,
+  )
+}
+
+/**
+ * Cierre del envío a un cliente: solo cambia el estado. No hay etapa que
+ * mover ni seguimiento automático, que son del embudo de leads.
+ */
+export async function marcarPropuestaEnviada(propuestaId: string): Promise<void> {
+  await db
+    .update(propuestas)
+    .set({ estado: 'enviada', updatedAt: new Date() })
+    .where(eq(propuestas.id, propuestaId))
+}
+
 /**
  * Cierre común después de que la propuesta salió por cualquier vía: pasa a
  * 'enviada', deja actividad y, si es un envío real (no una re-descarga),
@@ -94,10 +130,7 @@ export async function registrarEnvioPropuesta(params: {
 }): Promise<{ etapaMovida: boolean }> {
   const { propuestaId, leadId, numero, via, userId, yaEstabaEnviada } = params
 
-  await db
-    .update(propuestas)
-    .set({ estado: 'enviada', updatedAt: new Date() })
-    .where(eq(propuestas.id, propuestaId))
+  await marcarPropuestaEnviada(propuestaId)
 
   await db.insert(activityLog).values({
     leadId,
@@ -131,7 +164,7 @@ export async function enviarPropuestaDesdeBot(propuestaId: string, userId: strin
     where: and(eq(propuestas.id, propuestaId), isNull(propuestas.deletedAt)),
     columns: { id: true, leadId: true, numero: true, estado: true },
   })
-  if (!propuesta) throw new NotFoundError('Propuesta')
+  if (!propuesta?.leadId) throw new NotFoundError('Propuesta')
 
   const pdf = await generarPropuestaPdf(propuestaId)
   await enviarPropuestaPorWhatsapp(propuesta.leadId, pdf.buffer, pdf.filename, formatNumeroPropuesta(pdf.numero), {
