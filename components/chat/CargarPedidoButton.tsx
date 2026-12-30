@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2, Plus, ShoppingCart } from 'lucide-react'
+import { Loader2, ShoppingCart } from 'lucide-react'
 import CreatePedidoModal from '@/components/crm/pedidos/CreatePedidoModal'
 import { useToast } from '@/components/shared/ToastProvider'
 import { useStages } from '@/components/lead/useMoverEtapaLead'
@@ -13,11 +13,14 @@ type Props = {
   leadId?: string | null
   /** Cliente ya conocido (conversación de cliente, o lead ya convertido) */
   clienteId?: string | null
+  /** Versión del celular: texto corto (el alto lo da la fila) */
+  compacto?: boolean
   className?: string
 }
 
 /**
- * Botón flotante "+ Cargar pedido" sobre el chat.
+ * Botón "Cargar pedido" del chat. Va en la cabecera (en el celular, en la línea
+ * de acciones de arriba) y no flotando sobre el feed, para no tapar mensajes.
  *
  * - Conversación de cliente: abre el alta de pedido con ese cliente elegido.
  * - Conversación de lead: primero asegura la ficha de cliente (la crea con
@@ -25,7 +28,7 @@ type Props = {
  *   Cuando el pedido queda registrado, el lead pasa solo a "Ganado": se
  *   cierra en el pipeline y la conversación sigue como la del cliente.
  */
-export default function CargarPedidoFab({ leadId, clienteId, className }: Props) {
+export default function CargarPedidoButton({ leadId, clienteId, compacto, className }: Props) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const { data: stages = [] } = useStages()
@@ -108,29 +111,14 @@ export default function CargarPedidoFab({ leadId, clienteId, className }: Props)
         title="Cargar pedido"
         aria-label="Cargar pedido"
         className={cn(
-          'group flex items-center gap-2 h-11 pl-3 pr-4 rounded-full shadow-lg shadow-primary/30',
-          'bg-primary text-primary-foreground hover:bg-primary/90 active:scale-95',
-          'transition-all duration-150 disabled:opacity-80 disabled:active:scale-100',
+          'inline-flex shrink-0 items-center gap-1.5 px-2.5 rounded-md text-xs font-medium whitespace-nowrap',
+          'bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-80',
+          !compacto && 'py-1',
           className,
         )}
       >
-        <span className="relative flex items-center justify-center w-6 h-6">
-          {preparando ? (
-            <Loader2 size={18} className="animate-spin" />
-          ) : (
-            <>
-              <ShoppingCart size={18} />
-              <Plus
-                size={11}
-                strokeWidth={3}
-                className="absolute -top-1 -right-1.5 rounded-full bg-primary-foreground text-primary p-[1px]"
-              />
-            </>
-          )}
-        </span>
-        <span className="text-sm font-semibold whitespace-nowrap">
-          {preparando ? 'Preparando…' : 'Cargar pedido'}
-        </span>
+        {preparando ? <Loader2 size={13} className="animate-spin" /> : <ShoppingCart size={13} />}
+        {preparando ? 'Preparando…' : compacto ? 'Pedido' : 'Cargar pedido'}
       </button>
 
       {abierto && clienteListo && (

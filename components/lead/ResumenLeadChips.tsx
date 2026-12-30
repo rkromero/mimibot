@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { FlaskConical, FileText, Hourglass, SlidersHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -28,6 +29,8 @@ type Props = {
   lead: LeadParaResumen
   /** Abre la hoja de acciones */
   onAbrir: () => void
+  /** Botón extra al lado de "Acciones" (cargar pedido) */
+  accion?: ReactNode
 }
 
 const ESTADO_MUESTRA: Record<string, string> = {
@@ -63,7 +66,7 @@ function esperandoUltimoSeguimiento(lead: LeadParaResumen): boolean {
  * los bloques apilados que dejaban el chat sin lugar; cualquier chip y el
  * botón "Acciones" abren la hoja con todo lo que antes estaba arriba.
  */
-export default function ResumenLeadChips({ leadId, lead, onAbrir }: Props) {
+export default function ResumenLeadChips({ leadId, lead, onAbrir, accion }: Props) {
   // Misma key que PropuestasList: comparte caché y se refresca junto
   const { data: propuestas } = useQuery<Array<{ estado: string }>>({
     queryKey: ['lead-propuestas', leadId],
@@ -150,6 +153,7 @@ export default function ResumenLeadChips({ leadId, lead, onAbrir }: Props) {
         )}
       </div>
 
+      {accion}
       <button
         type="button"
         onClick={onAbrir}

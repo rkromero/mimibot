@@ -4,6 +4,8 @@ import {
   esRespuestaNuestra,
   mensajeClienteSinRespuesta,
   nivelSinRespuesta,
+  textoAvisoSoloPlantilla,
+  ultimoMensajeAntesDePlantilla,
   type MensajeParaRespuesta,
 } from '@/lib/followup/sin-respuesta'
 import { diasCalendarioAR, plantillaDiceAyer } from '@/lib/followup/propuesta'
@@ -58,6 +60,30 @@ describe('mensajeClienteSinRespuesta', () => {
       mensajeClienteSinRespuesta([
         nuestro('bot', 'text', '2026-11-01T10:00:00Z'),
         cliente('gracias', '2026-11-01T10:05:00Z'),
+      ]),
+    ).toBeNull()
+  })
+})
+
+describe('ultimoMensajeAntesDePlantilla', () => {
+  const charla = [
+    cliente('no me mandaste el de maizena', '2026-12-10T11:00:00Z'),
+    cliente('la próxima semana hablamos', '2026-12-10T12:00:00Z'),
+  ]
+
+  it('con una plantilla después del cliente devuelve lo último que escribió, para citarlo en el aviso', () => {
+    const r = ultimoMensajeAntesDePlantilla([nuestro('bot', 'template', '2026-12-12T11:00:00Z'), ...charla])
+    expect(r?.body).toBe('la próxima semana hablamos')
+    expect(textoAvisoSoloPlantilla(r!)).toContain('"la próxima semana hablamos"')
+  })
+
+  it('null si el cliente tiene la última palabra, aunque haya una plantilla antes o una nota después', () => {
+    expect(ultimoMensajeAntesDePlantilla(charla)).toBeNull()
+    expect(
+      ultimoMensajeAntesDePlantilla([
+        nuestro('bot', 'template', '2026-12-09T11:00:00Z'),
+        ...charla,
+        nuestro('bot', 'internal_note', '2026-12-12T11:00:00Z'),
       ]),
     ).toBeNull()
   })

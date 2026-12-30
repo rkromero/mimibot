@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Calculator, FileText } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import BottomSheet from '@/components/shared/BottomSheet'
@@ -12,9 +12,10 @@ const botonClass =
 /**
  * Cotizar a alguien que ya es cliente: botón "Cotizar" y sus propuestas, para
  * mandarlas por WhatsApp o email igual que a un lead. `compacto` es la versión
- * del chat en el celular: una sola línea, con la lista en una hoja inferior.
+ * del chat en el celular: una sola línea, con la lista en una hoja inferior y
+ * `accion` (cargar pedido) a la derecha.
  */
-export default function CotizadorCliente({ clienteId, compacto }: { clienteId: string; compacto?: boolean }) {
+export default function CotizadorCliente({ clienteId, compacto, accion }: { clienteId: string; compacto?: boolean; accion?: ReactNode }) {
   const destino = { tipo: 'cliente', id: clienteId } as const
   const [cotizando, setCotizando] = useState(false)
   const [listaAbierta, setListaAbierta] = useState(false)
@@ -33,6 +34,7 @@ export default function CotizadorCliente({ clienteId, compacto }: { clienteId: s
             {propuestas.length === 1 ? '1 propuesta' : `${propuestas.length} propuestas`}
           </button>
         )}
+        {accion}
       </div>
 
       {compacto ? (
