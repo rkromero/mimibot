@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/db'
 import { leads, contacts, pipelineStages, activityLog, leadTags } from '@/db/schema'
-import { ensureTag } from '@/lib/leads/tags'
+import { agregarTagALead, ensureTag } from '@/lib/leads/tags'
+import { TAG_CAMINO_REUNION, tagCamino } from '@/lib/leads/camino'
 import { eq, and, asc, desc, isNull } from 'drizzle-orm'
 import { asegurarConversacionLead } from '@/lib/inbox/conversacion-lead'
 import { intakeSchema, normalizeIntake, buildIntakeResumen } from '@/lib/validations/lead'
@@ -161,16 +162,21 @@ export async function POST(req: NextRequest) {
     const tagId = await ensureTag(data.source)
     await db.insert(leadTags).values({ leadId, tagId }).onConflictDoNothing()
 
+    // Prueba bot o reunión (ver lib/leads/camino.ts)
+    const tagPrueba = esNuevo ? tagCamino(data.extras) : null
+    if (tagPrueba) await agregarTagALead(leadId, tagPrueba)
+
     // Conversación de WhatsApp lista para escribir. Con la apertura automática
     // activa (Ajustes → WhatsApp), al lead nuevo se le manda la plantilla de
     // apertura ahí mismo y entra al inbox con ese primer mensaje. Si no se
     // puede mandar (número sin WhatsApp, plantilla no aprobada), queda nota y
     // el lead sigue "sin contactar" para que alguien lo llame. Un formulario
-    // repetido no la vuelve a mandar.
+    // repetido no la vuelve a mandar. Al que le tocó reunión tampoco se le manda:
+    // elige horario en Calendly y el bot solo contesta si escribe él.
     if (phone) {
       await asegurarConversacionLead(leadId, phone)
 
-      if (esNuevo) {
+      if (esNuevo && tagPrueba !== TAG_CAMINO_REUNION) {
         const waConfig = await db.query.whatsappConfig.findFirst({ columns: { aperturaAutoLeads: true } })
         if (waConfig?.aperturaAutoLeads) {
           const apertura = await enviarAperturaLead(leadId, { origen: 'landing' })

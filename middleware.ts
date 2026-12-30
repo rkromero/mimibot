@@ -10,6 +10,7 @@ const PUBLIC_PREFIXES = [
   '/api/leads/intake',
   '/api/whatsapp/webhook',
   '/api/webhooks/mercadopago',
+  '/api/webhooks/calendly',
   '/api/health',
 ]
 

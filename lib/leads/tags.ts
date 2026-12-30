@@ -14,6 +14,9 @@ const TAG_COLORS: Record<string, string> = {
   'landing-cda': '#2563eb',
   'pide-reunion': '#7c3aed',
   'nuevo-pedido': '#16a34a',
+  'prueba-bot': '#0891b2',
+  'prueba-reunion': '#7c3aed',
+  'reunion-agendada': '#16a34a',
 }
 
 export { TAG_PIDE_REUNION, TAG_NUEVO_PEDIDO } from './tag-nombres'
