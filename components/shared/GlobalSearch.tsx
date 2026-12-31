@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { Search, X, Users, Package, MessageSquare } from 'lucide-react'
-import { nombrePrincipal, nombreSecundario } from '@/lib/clientes/nombre'
+import { Search, X, Users, Package, MessageSquare, Kanban } from 'lucide-react'
+import { nombreLead, nombrePrincipal, nombreSecundario } from '@/lib/clientes/nombre'
+import type { LeadEncontrado } from '@/lib/clientes/busqueda'
 
 type Cliente = { id: string; nombre: string; apellido: string; empresa: string | null; telefono: string | null; email: string | null }
 type Producto = { id: string; nombre: string; sku: string | null; precio: string; categoria: string | null }
@@ -11,11 +12,12 @@ type Contacto = { id: string; name: string; phone: string | null }
 
 type Results = {
   clientes: Cliente[]
+  leads: LeadEncontrado[]
   productos: Producto[]
   contactos: Contacto[]
 }
 
-const EMPTY: Results = { clientes: [], productos: [], contactos: [] }
+const EMPTY: Results = { clientes: [], leads: [], productos: [], contactos: [] }
 
 type Props = {
   open: boolean
@@ -69,6 +71,7 @@ export default function GlobalSearch({ open, onClose }: Props) {
   // Flat list for keyboard nav
   const flatItems = [
     ...results.clientes.map((c) => ({ type: 'cliente' as const, id: c.id, label: nombrePrincipal(c), sub: nombreSecundario(c) ?? c.telefono ?? c.email ?? '' })),
+    ...results.leads.map((l) => ({ type: 'lead' as const, id: l.id, label: nombreLead(l.nombre, l.empresa).principal, sub: l.etapa })),
     ...results.productos.map((p) => ({ type: 'producto' as const, id: p.id, label: p.nombre, sub: p.sku ?? '' })),
     ...results.contactos.map((c) => ({ type: 'contacto' as const, id: c.id, label: c.name, sub: c.phone ?? '' })),
   ]
@@ -76,6 +79,7 @@ export default function GlobalSearch({ open, onClose }: Props) {
   const navigate = useCallback((item: typeof flatItems[0]) => {
     onClose()
     if (item.type === 'cliente') router.push(`/crm/clientes/${item.id}`)
+    else if (item.type === 'lead') router.push(`/pipeline?lead=${item.id}`)
     else if (item.type === 'producto') router.push(`/crm/productos/${item.id}`)
     else router.push(`/inbox`)
   }, [router, onClose])
@@ -171,6 +175,22 @@ export default function GlobalSearch({ open, onClose }: Props) {
                       onClick={() => navigate({ type: 'cliente', id: c.id, label: '', sub: '' })}
                     />
                   ))}
+                </Section>
+              )}
+
+              {results.leads.length > 0 && (
+                <Section icon={<Kanban size={12} />} label="Pipeline">
+                  {sectionItems(results.leads, (l, idx) => {
+                    const n = nombreLead(l.nombre, l.empresa)
+                    return (
+                      <ResultRow
+                        label={n.principal}
+                        sub={[n.secundario, l.etapa].filter(Boolean).join(' · ')}
+                        selected={idx === selectedIdx}
+                        onClick={() => navigate({ type: 'lead', id: l.id, label: '', sub: '' })}
+                      />
+                    )
+                  })}
                 </Section>
               )}
 

@@ -3,6 +3,8 @@ import { auth } from '@/lib/auth'
 import { db } from '@/db'
 import { clientes, productos, contacts } from '@/db/schema'
 import { ilike, or, isNull, and, eq } from 'drizzle-orm'
+import { buscarLeadsSinCliente, condicionBusquedaCliente } from '@/lib/clientes/busqueda'
+import { getSessionContext } from '@/lib/territorios/context'
 import { marcaVisibleFilter } from '@/lib/authz/marcas'
 
 export async function GET(req: NextRequest) {
@@ -12,14 +14,14 @@ export async function GET(req: NextRequest) {
 
     const q = req.nextUrl.searchParams.get('q')?.trim()
     if (!q || q.length < 2) {
-      return NextResponse.json({ clientes: [], productos: [], contactos: [] })
+      return NextResponse.json({ clientes: [], leads: [], productos: [], contactos: [] })
     }
 
     const pattern = `%${q}%`
     // Marcas visibles: ventas no encuentran productos de marcas no habilitadas.
     const marcaFilter = await marcaVisibleFilter(session.user)
 
-    const [clientesRows, productosRows, contactosRows] = await Promise.all([
+    const [clientesRows, productosRows, contactosRows, leadsRows] = await Promise.all([
       db
         .select({
           id: clientes.id,
@@ -33,14 +35,7 @@ export async function GET(req: NextRequest) {
         .where(
           and(
             isNull(clientes.deletedAt),
-            or(
-              ilike(clientes.nombre, pattern),
-              ilike(clientes.apellido, pattern),
-              ilike(clientes.empresa, pattern),
-              ilike(clientes.telefono, pattern),
-              ilike(clientes.email, pattern),
-              ilike(clientes.cuit, pattern),
-            ),
+            condicionBusquedaCliente(q),
           ),
         )
         .limit(6),
@@ -75,12 +70,16 @@ export async function GET(req: NextRequest) {
           or(ilike(contacts.name, pattern), ilike(contacts.phone, pattern)),
         )
         .limit(4),
+
+      getSessionContext(session.user).then((ctx) => buscarLeadsSinCliente(ctx, q, 6)),
     ])
 
     return NextResponse.json({
       clientes: clientesRows,
+      leads: leadsRows,
       productos: productosRows,
-      contactos: contactosRows,
+      // El que ya aparece como lead no se repite como contacto
+      contactos: contactosRows.filter((c) => !leadsRows.some((l) => l.contactId === c.id)),
     })
   } catch (err) {
     console.error('[search]', err)

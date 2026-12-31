@@ -6,6 +6,7 @@ import { and, eq, isNull, gt, asc, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { toApiError } from '@/lib/errors'
 import { todayStrAR } from '@/lib/dates'
+import { tipoClienteSql } from '@/lib/clientes/tipo'
 import { marcaVisibleFilter } from '@/lib/authz/marcas'
 import { getSessionContext } from '@/lib/territorios/context'
 import { esEntidadExport, resolverScopeExport, type EntidadExport } from '@/lib/authz/export-scope'
@@ -15,7 +16,7 @@ const EMPTY_UUID = '00000000-0000-0000-0000-000000000000'
 
 /** Encabezados de las entidades de cartera (se usan también para el CSV vacío). */
 const CSV_HEADERS: Partial<Record<EntidadExport, string>> = {
-  clientes: 'ID,Nombre,Apellido,Empresa,Email,Telefono,CUIT,Direccion,Estado,Origen,Fecha Alta\n',
+  clientes: 'ID,Nombre,Apellido,Empresa,Email,Telefono,CUIT,Direccion,Estado,Origen,Fecha Alta,Tipo\n',
   pedidos: 'ID,Fecha,Cliente,CUIT,Vendedor,Estado,Total,Monto Pagado,Saldo Pendiente,Estado Pago\n',
   leads: 'ID,Contacto,Empresa,Telefono,Email,Etapa,Asignado a,Fuente,Abierto,Creado\n',
   morosos: 'Cliente,CUIT,Telefono,Vendedor,Fecha Pedido,Dias Vencido,Saldo Pendiente,Estado Pago\n',
@@ -67,6 +68,7 @@ async function* streamClientes(scopeCond?: SQL) {
         telefono: clientes.telefono,
         cuit: clientes.cuit,
         direccion: clientes.direccion,
+        tipo: tipoClienteSql(),
         estadoActividad: clientes.estadoActividad,
         origen: clientes.origen,
         createdAt: clientes.createdAt,
@@ -77,7 +79,7 @@ async function* streamClientes(scopeCond?: SQL) {
       .limit(BATCH_SIZE)
 
     for (const r of batch) {
-      yield toCsvRow([r.id, r.nombre, r.apellido, r.empresa, r.email, r.telefono, r.cuit, r.direccion, r.estadoActividad, r.origen, r.createdAt?.toISOString().split('T')[0]])
+      yield toCsvRow([r.id, r.nombre, r.apellido, r.empresa, r.email, r.telefono, r.cuit, r.direccion, r.estadoActividad, r.origen, r.createdAt?.toISOString().split('T')[0], r.tipo])
     }
     if (batch.length < BATCH_SIZE) break
     lastId = batch[batch.length - 1]!.id

@@ -88,6 +88,7 @@ export const clienteFiltersSchema = z.object({
   asignadoA: z.string().uuid().optional(),
   territorioId: z.string().uuid().optional(),
   estadoActividad: z.enum(['activo', 'inactivo', 'perdido']).optional(),
+  tipo: z.enum(['prospecto', 'cliente']).optional(),
 })
 
 export type CreateClienteInput = z.infer<typeof createClienteSchema>

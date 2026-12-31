@@ -89,7 +89,7 @@ describe('GET /api/export/[entidad] — alcance por rol', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('text/csv')
     const text = await res.text()
-    expect(text.replace(/^﻿/, '')).toBe('ID,Nombre,Apellido,Empresa,Email,Telefono,CUIT,Direccion,Estado,Origen,Fecha Alta\n')
+    expect(text.replace(/^﻿/, '')).toBe('ID,Nombre,Apellido,Empresa,Email,Telefono,CUIT,Direccion,Estado,Origen,Fecha Alta,Tipo\n')
     expect(mockSelect).not.toHaveBeenCalled()
   })
 

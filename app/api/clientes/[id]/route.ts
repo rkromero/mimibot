@@ -10,6 +10,7 @@ import { esRolVentas } from '@/lib/authz/roles'
 import { toApiError, NotFoundError } from '@/lib/errors'
 import { deleteCliente } from '@/lib/delete/delete.service'
 import { validateUuidParam } from '@/lib/api/validate-params'
+import { tipoClienteSql } from '@/lib/clientes/tipo'
 import { geocodeClienteIfNeeded } from '@/lib/geo/geocode.service'
 
 export async function GET(
@@ -38,6 +39,8 @@ export async function GET(
     })
 
     if (!cliente) throw new NotFoundError('Cliente')
+
+    const [fila] = await db.select({ tipo: tipoClienteSql() }).from(clientes).where(eq(clientes.id, id))
 
     // Get pedidos summary (exclude soft-deleted): count, total facturado,
     // saldo pendiente acumulado y fecha del último pedido. Wrapped in try
@@ -126,6 +129,7 @@ export async function GET(
     return NextResponse.json({
       data: {
         ...cliente,
+        tipo: fila?.tipo ?? 'cliente',
         asignadoA: asignadoUser?.id ?? null,
         asignadoNombre: asignadoUser?.name ?? null,
         asignadoColor: asignadoUser?.avatarColor ?? null,

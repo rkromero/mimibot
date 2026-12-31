@@ -21,6 +21,8 @@ import { esRolVentas } from '@/lib/authz/roles'
 import { useToast } from '@/components/shared/ToastProvider'
 
 type Props = { id: string }
+import type { TipoCliente } from '@/lib/clientes/tipo'
+import TipoClienteBadge from './TipoClienteBadge'
 
 type Cliente = {
   id: string
@@ -37,6 +39,7 @@ type Cliente = {
   cuit: string | null
   geocodeStatus: string | null
   origen: 'manual' | 'convertido_de_lead'
+  tipo: TipoCliente
   estadoActividad: 'activo' | 'inactivo' | 'perdido' | null
   asignadoA: string | null
   asignadoNombre: string | null
@@ -834,6 +837,7 @@ export default function ClienteDetail({ id }: Props) {
               {nombreSecundario(cliente) && (
                 <p className="text-xs text-muted-foreground truncate">{nombreSecundario(cliente)}</p>
               )}
+              <TipoClienteBadge tipo={cliente.tipo} className="inline-block mt-0.5 mr-1.5" />
               {cliente.estadoActividad && (
                 <span className={cn('inline-block mt-0.5 px-2 py-0.5 rounded-full text-xs font-medium', estadoActividadColors[cliente.estadoActividad])}>
                   {estadoActividadLabels[cliente.estadoActividad]}
@@ -995,6 +999,7 @@ export default function ClienteDetail({ id }: Props) {
                 {nombreSecundario(cliente) && (
                   <span className="text-sm text-muted-foreground">{nombreSecundario(cliente)}</span>
                 )}
+                <TipoClienteBadge tipo={cliente.tipo} />
                 {cliente.estadoActividad && (
                   <span className={cn('px-2 py-0.5 rounded-full text-xs font-medium', estadoActividadColors[cliente.estadoActividad])}>
                     {estadoActividadLabels[cliente.estadoActividad]}

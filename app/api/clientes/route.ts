@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/db'
 import { clientes, users, territorios, pedidos, movimientosCC } from '@/db/schema'
-import { eq, and, ilike, or, isNull, inArray, asc, desc, sql } from 'drizzle-orm'
+import { eq, and, isNull, inArray, asc, desc, sql } from 'drizzle-orm'
 import { createClienteSchema, createClienteAgentSchema, clienteFiltersSchema, esProvinciaCABA, LOCALIDAD_CABA } from '@/lib/validations/clientes'
 import { toApiError } from '@/lib/errors'
 import { getSessionContext } from '@/lib/territorios/context'
@@ -11,6 +11,8 @@ import { getTerritorioActivoDeAgente } from '@/lib/territorios/territorios.servi
 import { parsePagination } from '@/lib/api/pagination'
 import type { Paginated } from '@/lib/types/pagination'
 import { geocodeClienteIfNeeded } from '@/lib/geo/geocode.service'
+import { condicionBusquedaCliente } from '@/lib/clientes/busqueda'
+import { esProspectoSql, tipoClienteSql } from '@/lib/clientes/tipo'
 import { esRolVentas, esRolTipoAgent } from '@/lib/authz/roles'
 
 export async function GET(req: NextRequest) {
@@ -34,7 +36,7 @@ export async function GET(req: NextRequest) {
     if (!filters.success) {
       return NextResponse.json({ error: 'Filtros inválidos' }, { status: 400 })
     }
-    const { asignadoA, territorioId, estadoActividad } = filters.data
+    const { asignadoA, territorioId, estadoActividad, tipo } = filters.data
 
     const conditions: ReturnType<typeof eq>[] = [
       isNull(clientes.deletedAt) as ReturnType<typeof eq>,
@@ -64,18 +66,13 @@ export async function GET(req: NextRequest) {
       conditions.push(eq(clientes.estadoActividad, estadoActividad))
     }
 
+    if (tipo) {
+      conditions.push((tipo === 'prospecto' ? esProspectoSql() : sql`NOT ${esProspectoSql()}`) as ReturnType<typeof eq>)
+    }
+
     if (search) {
-      conditions.push(
-        or(
-          ilike(clientes.nombre, `%${search}%`),
-          ilike(clientes.apellido, `%${search}%`),
-          ilike(clientes.empresa, `%${search}%`),
-          ilike(clientes.email, `%${search}%`),
-          ilike(clientes.cuit, `%${search}%`),
-          ilike(clientes.direccion, `%${search}%`),
-          ilike(clientes.localidad, `%${search}%`),
-        ) as ReturnType<typeof eq>,
-      )
+      const condicion = condicionBusquedaCliente(search)
+      if (condicion) conditions.push(condicion as ReturnType<typeof eq>)
     }
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined
@@ -123,6 +120,7 @@ export async function GET(req: NextRequest) {
     const rows = await db
       .select({
         cliente: clientes,
+        tipo: tipoClienteSql(),
         asignadoAUser: {
           id: users.id,
           name: users.name,
@@ -145,6 +143,7 @@ export async function GET(req: NextRequest) {
 
     const data = rows.map((r) => ({
       ...r.cliente,
+      tipo: r.tipo,
       asignadoNombre: r.asignadoAUser?.id ? r.asignadoAUser.name : null,
       asignadoColor: r.asignadoAUser?.id ? r.asignadoAUser.avatarColor : null,
       territorioNombre: r.territorio?.id ? r.territorio.nombre : null,

@@ -1,13 +1,16 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Plus, Phone, ChevronRight, Download, Map, List, AlertTriangle } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'
 import { useUrlParam } from '@/lib/hooks/useUrlParam'
 import { nombrePrincipal, nombreSecundario } from '@/lib/clientes/nombre'
+import TipoClienteBadge from './TipoClienteBadge'
+import LeadsSinCliente from './LeadsSinCliente'
+import type { TipoCliente } from '@/lib/clientes/tipo'
 import CreateClienteModal from './CreateClienteModal'
 import dynamic from 'next/dynamic'
 import DataTable from '@/components/data-table/DataTable'
@@ -32,6 +35,7 @@ type Cliente = {
   telefono: string | null
   cuit: string | null
   origen: 'manual' | 'convertido_de_lead'
+  tipo: TipoCliente
   estadoActividad: 'activo' | 'inactivo' | 'perdido' | null
   asignadoA: string | null
   asignadoNombre: string | null
@@ -77,6 +81,8 @@ export default function ClientesListView() {
   const puedeFiltrarVendedor = isAdmin || session?.user?.role === 'gerente'
   // Filtros en la URL: sobreviven a entrar a una ficha y volver
   const [filterEstado, setFilterEstado] = useUrlParam('estadoActividad')
+  const [filterTipo, setFilterTipo] = useUrlParam('tipo')
+  const search = useSearchParams().get('search') ?? ''
   const [filterVendedor, setFilterVendedor] = useUrlParam('asignadoA')
   const [showCreate, setShowCreate] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
@@ -99,6 +105,7 @@ export default function ClientesListView() {
 
   const extraParams: Record<string, string> = {}
   if (filterEstado) extraParams['estadoActividad'] = filterEstado
+  if (filterTipo) extraParams['tipo'] = filterTipo
   if (puedeFiltrarVendedor && filterVendedor) extraParams['asignadoA'] = filterVendedor
 
   async function handleExport() {
@@ -150,6 +157,11 @@ export default function ClientesListView() {
       render: (row: Cliente) => (
         <span className="text-muted-foreground">{row.telefono ?? '—'}</span>
       ),
+    },
+    {
+      key: 'tipo',
+      label: 'Tipo',
+      render: (row: Cliente) => <TipoClienteBadge tipo={row.tipo} />,
     },
     {
       key: 'origen',
@@ -272,6 +284,16 @@ export default function ClientesListView() {
         {/* Extra filters (outside DataTable) */}
         <div className="flex items-center gap-2 mb-4 flex-wrap">
           <select
+            value={filterTipo}
+            onChange={(e) => setFilterTipo(e.target.value)}
+            className={selectClass}
+            aria-label="Tipo de cliente"
+          >
+            <option value="">Clientes y prospectos</option>
+            <option value="cliente">Clientes</option>
+            <option value="prospecto">Prospectos</option>
+          </select>
+          <select
             value={filterEstado}
             onChange={(e) => setFilterEstado(e.target.value)}
             className={selectClass}
@@ -321,7 +343,7 @@ export default function ClientesListView() {
           columns={columns}
           extraParams={extraParams}
           defaultPageSize={50}
-          searchPlaceholder="Buscar por nombre, empresa, dirección, email, CUIT..."
+          searchPlaceholder="Buscar por nombre, marca, teléfono, dirección, email, CUIT..."
           onRowClick={(row) => router.push(`/crm/clientes/${row.id}`)}
           renderMobileCard={(c) => {
             const bal = c.balance ?? 0
@@ -349,6 +371,7 @@ export default function ClientesListView() {
                     </a>
                   )}
                   <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                    <TipoClienteBadge tipo={c.tipo} className="px-1.5" />
                     {c.estadoActividad && (
                       <span className={cn('px-1.5 py-0.5 rounded-full text-xs font-medium', estadoActividadColors[c.estadoActividad])}>
                         {estadoActividadLabels[c.estadoActividad]}
@@ -380,8 +403,10 @@ export default function ClientesListView() {
               </div>
             )
           }}
-          emptyMessage="No hay clientes registrados"
+          emptyMessage={search ? 'Ningún cliente coincide con la búsqueda' : 'No hay clientes registrados'}
         />
+
+        <LeadsSinCliente search={search} />
       </div>
 
       <button

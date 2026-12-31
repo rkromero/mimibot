@@ -54,6 +54,11 @@ export default function KanbanBoard({ stages, user }: Props) {
   // el tablero ya filtrado por "Para llamar hoy"; ?muestra=sin_avisar por
   // "Muestras sin avisar"
   const searchParams = useSearchParams()
+  // ?lead=<id> (desde los buscadores) abre la ficha de ese lead
+  const leadEnUrl = searchParams.get('lead')
+  useEffect(() => {
+    if (leadEnUrl) setSelectedLeadId(leadEnUrl)
+  }, [leadEnUrl])
   const [filters, setFilters] = useState<LeadFilters>(() => ({
     ...(searchParams.get('recordatorio') === 'hoy' ? { recordatorio: 'hoy' as const } : {}),
     ...(searchParams.get('muestra') === 'sin_avisar' ? { muestra: 'sin_avisar' as const } : {}),

@@ -2,6 +2,10 @@ import { eq, and, isNull, asc, desc, inArray, sql } from 'drizzle-orm'
 import { differenceInDays } from 'date-fns'
 import { db } from '@/db'
 import { clientes, pedidos, businessConfig } from '@/db/schema'
+import { esPedidoMuestraSql } from './tipo'
+
+// Las muestras no cuentan como compra: ni para el estado ni para la conversión
+const noEsMuestra = () => sql`NOT ${esPedidoMuestraSql()}`
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -48,6 +52,7 @@ export async function calcularEstadoActividad(
       eq(pedidos.clienteId, clienteId),
       eq(pedidos.estado, 'confirmado'),
       isNull(pedidos.deletedAt),
+      noEsMuestra(),
     ),
     columns: { fecha: true },
     orderBy: [desc(pedidos.fecha)],
@@ -95,6 +100,7 @@ export async function evaluarClienteNuevo(
       eq(pedidos.estado, 'confirmado'),
       inArray(pedidos.estadoPago, ['pagado', 'parcial']),
       isNull(pedidos.deletedAt),
+      noEsMuestra(),
     ),
     columns: { id: true, fecha: true, total: true, montoPagado: true },
     orderBy: [asc(pedidos.fecha)],
@@ -144,7 +150,7 @@ export async function recalcularEstadosActividad(): Promise<{ updated: number }>
     WITH ultimo_pedido AS (
       SELECT cliente_id, MAX(fecha) AS ultima_fecha
       FROM pedidos
-      WHERE estado = 'confirmado' AND deleted_at IS NULL
+      WHERE estado = 'confirmado' AND deleted_at IS NULL AND ${noEsMuestra()}
       GROUP BY cliente_id
     ),
     calc AS (
@@ -187,19 +193,20 @@ export async function recalcularClientesNuevos(): Promise<{ updated: number }> {
 
   const rawRows = await db.execute<PedidoRow>(sql`
     SELECT
-      p.cliente_id,
+      pedidos.cliente_id,
       c.asignado_a,
-      ROW_NUMBER() OVER (PARTITION BY p.cliente_id ORDER BY p.fecha ASC) AS rn,
-      p.fecha,
-      p.total
-    FROM pedidos p
-    INNER JOIN clientes c ON c.id = p.cliente_id
-    WHERE p.estado      = 'confirmado'
-      AND p.estado_pago IN ('pagado', 'parcial')
-      AND p.deleted_at  IS NULL
+      ROW_NUMBER() OVER (PARTITION BY pedidos.cliente_id ORDER BY pedidos.fecha ASC) AS rn,
+      pedidos.fecha,
+      pedidos.total
+    FROM pedidos
+    INNER JOIN clientes c ON c.id = pedidos.cliente_id
+    WHERE pedidos.estado      = 'confirmado'
+      AND pedidos.estado_pago IN ('pagado', 'parcial')
+      AND pedidos.deleted_at  IS NULL
+      AND ${noEsMuestra()}
       AND c.deleted_at  IS NULL
       AND c.fecha_conversion_a_nuevo IS NULL
-    ORDER BY p.cliente_id, p.fecha ASC
+    ORDER BY pedidos.cliente_id, pedidos.fecha ASC
   `)
 
   const rows = Array.from(rawRows as Iterable<PedidoRow>)
