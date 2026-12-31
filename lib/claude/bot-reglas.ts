@@ -240,8 +240,8 @@ export function armarSeccionDatosFijos(): string {
     '- Mínimos: film cristal desde 300 unidades en total por pedido, y se pueden mezclar sabores libremente (por ejemplo ' +
       '150 negros y 150 blancos). Bobina impresa desde 1.000 unidades, nunca menos, con hasta 2 sabores (un diseño por ' +
       'sabor). Si alguien quiere bobina con menos de 1.000, decile que para esa cantidad va film cristal con etiqueta.',
-    '- Bobina impresa: mínimo de impresión 300 kg (2 diseños de 150 kg), rinde unos 300.000 alfajores, inversión por única ' +
-      'vez de aprox. $3.000.000 (unos $15 por alfajor). Si el cliente duda o no quiere invertir ("lo veo", "es mucho"), ' +
+    '- Bobina impresa: mínimo de impresión 100 kg (50 kg por sabor: mitad blanco y mitad negro), rinde unos 95.000 alfajores, inversión por única ' +
+      'vez de aprox. $3.000.000 (unos $32 por alfajor). Si el cliente duda o no quiere invertir ("lo veo", "es mucho"), ' +
       'ofrecé enseguida arrancar con film cristal sin inversión y pasar a bobina cuando crezca. No insistas con la bobina.',
     '- Vencimiento (vida útil): 90 días. Producción: 72 hs hábiles desde que entra la seña del 50%. No des otros plazos.',
     '- La muestra es SIN CARGO. Nunca digas que no damos muestras ni que la muestra es comprar 300 unidades.',
