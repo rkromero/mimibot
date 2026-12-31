@@ -115,12 +115,14 @@ function Editor({ id, inicial, onClose, onGuardado }: Props & { inicial: MailInp
           {prueba === null ? (
             <button type="button" className={botonSecundario} onClick={() => setPrueba('')}><Send size={14} /> Mandar una prueba</button>
           ) : (
-            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void hacer(() => pedir('/api/admin/mails/plantillas/prueba', 'POST', { para: prueba, mail: { ...m, nombre: m.nombre || 'Prueba' } }), 'Prueba enviada', () => setPrueba(null)) }}>
+            <form className="flex gap-2 flex-wrap justify-end" onSubmit={(e) => { e.preventDefault(); void hacer(() => pedir('/api/admin/mails/plantillas/prueba', 'POST', { para: prueba, mail: { ...m, nombre: m.nombre || 'Prueba' } }), 'Prueba enviada', () => setPrueba(null)) }}>
               <input type="email" required autoFocus placeholder="A qué mail" className={cn(inputClass, '!w-52')} value={prueba} onChange={(e) => setPrueba(e.target.value)} />
-              <button type="submit" disabled={ocupado} className={botonSecundario}>Mandar</button>
+              <button type="submit" disabled={ocupado} className={botonPrimario}>Mandar prueba</button>
+              <button type="button" className={botonSecundario} onClick={() => setPrueba(null)}>Cancelar</button>
             </form>
           )}
-          <button type="button" className={botonPrimario} disabled={ocupado} onClick={() => void hacer(() => pedir(`/api/admin/mails/plantillas${id ? `/${id}` : ''}`, id ? 'PUT' : 'POST', m), 'Mail guardado', onGuardado)}>Guardar</button>
+          {/* Con la prueba abierta no se muestra: al lado de la dirección se confundía con mandar */}
+          {prueba === null && <button type="button" className={botonPrimario} disabled={ocupado} onClick={() => void hacer(() => pedir(`/api/admin/mails/plantillas${id ? `/${id}` : ''}`, id ? 'PUT' : 'POST', m), 'Mail guardado', onGuardado)}>Guardar</button>}
         </>
       }>
         <div className="flex gap-1 mb-3 lg:hidden">
