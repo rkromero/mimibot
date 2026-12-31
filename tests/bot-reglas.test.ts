@@ -179,7 +179,7 @@ describe('datos fijos de la fábrica', () => {
     expect(s).toContain('Nunca digas otro mínimo')
     expect(s).toContain('Vencimiento (vida útil): 90 días. Producción: 72 hs hábiles')
     expect(s).toContain('mínimo de impresión 100 kg (50 kg por sabor: mitad blanco y mitad negro), rinde unos 95.000 alfajores')
-    expect(s).toContain('unos $32 por alfajor')
+    expect(s).toContain('aprox. USD 1.400 (USD 14 por kg, unos USD 0,015 por alfajor)')
     expect(s).toContain('Bobina impresa desde 1.000 unidades, nunca menos')
     expect(s).toContain('marzo de 2027')
     expect(s).toContain('NO triples')

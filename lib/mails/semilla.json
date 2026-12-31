@@ -159,7 +159,7 @@
        [
         "Inversión en envase",
         "Sin bobina",
-        "Aprox. $3.000.000, por única vez"
+        "Aprox. USD 1.400, por única vez"
        ],
        [
         "Conviene cuando",
@@ -170,7 +170,7 @@
      },
      {
       "tipo": "nota",
-      "texto": "Valores de referencia a julio de 2026. Te confirmamos el importe vigente en tu propuesta."
+      "texto": "Valores de referencia a diciembre de 2026. Te confirmamos el importe vigente en tu propuesta."
      }
     ],
     "proximo": "Podemos ayudarte a definir con qué cantidad conviene arrancar. Contanos dónde pensás vender y a qué precio.",
@@ -3132,7 +3132,7 @@
        [
         "Inversión inicial",
         "Solo las etiquetas",
-        "Aprox. $3.000.000, por única vez"
+        "Aprox. USD 1.400, por única vez"
        ],
        [
         "Cambiar el diseño",
@@ -3177,7 +3177,7 @@
      },
      {
       "tipo": "nota",
-      "texto": "Importe de referencia a julio de 2026. Te confirmamos el valor vigente antes de decidir."
+      "texto": "Importe de referencia a diciembre de 2026. Te confirmamos el valor vigente antes de decidir."
      }
     ],
     "proximo": "¿Querés saber en cuánto tiempo recuperás la inversión con tus ventas? Pasanos cuánto vendés por mes y hacemos la cuenta.",
@@ -7158,21 +7158,21 @@
        ],
        [
         "10.000",
-        "$300"
+        "USD 0,14"
        ],
        [
         "30.000",
-        "$100"
+        "USD 0,05"
        ],
        [
         "95.000",
-        "$32"
+        "USD 0,015"
        ]
       ]
      },
      {
       "tipo": "nota",
-      "texto": "Calculado sobre una inversión de referencia de $3.000.000 a julio de 2026, por única vez. Le confirmo el valor vigente en la cotización."
+      "texto": "Calculado sobre una inversión de referencia de USD 1.400 a diciembre de 2026, por única vez. Le confirmo el valor vigente en la cotización."
      },
      {
       "tipo": "lista",
