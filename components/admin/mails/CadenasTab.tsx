@@ -45,7 +45,7 @@ export default function CadenasTab() {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-sm text-muted-foreground">Cada lead recibe una sola cadena, la de su tipo. Deja de recibirla si compra, se pierde o se da de baja.</p>
+        <p className="text-sm text-muted-foreground">Cada lead recibe una sola cadena, la de su tipo. Deja de recibirla si compra o se da de baja. Los perdidos la siguen recibiendo solo si dejaron de responder, lo dejan para más adelante o no califican.</p>
         <button type="button" className={botonPrimario} onClick={() => setEditar('nueva')}><Plus size={16} /> Nueva cadena</button>
       </div>
       {!data?.length && <Vacio titulo="No hay cadenas" texto="Armá una con Nueva cadena." />}

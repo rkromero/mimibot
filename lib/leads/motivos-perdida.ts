@@ -19,6 +19,12 @@ export type MotivoPerdida = (typeof MOTIVOS_PERDIDA)[number]['codigo']
 export const MOTIVO_AUTO_SIN_RESPUESTA: MotivoPerdida = 'sin_respuesta'
 export const MOTIVO_AUTO_DESISTIO: MotivoPerdida = 'no_era_el_momento'
 
+/** Motivos con los que el lead perdido sigue recibiendo su cadena de mails. Con los demás se corta. */
+export const MOTIVOS_SIGUEN_MAILS: readonly MotivoPerdida[] = ['no_era_el_momento', 'no_califica', 'sin_respuesta']
+
+export const perdidoSigueConMails = (motivo: string | null | undefined): boolean =>
+  (MOTIVOS_SIGUEN_MAILS as readonly string[]).includes(motivo ?? '')
+
 export const CODIGOS_MOTIVO_PERDIDA = MOTIVOS_PERDIDA.map((m) => m.codigo) as [MotivoPerdida, ...MotivoPerdida[]]
 
 export function labelMotivoPerdida(codigo: string | null | undefined): string {

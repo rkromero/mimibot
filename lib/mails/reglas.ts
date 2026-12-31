@@ -43,6 +43,7 @@ export const emailValido = (e: string): boolean => /^[^\s@,;<>]+@[^\s@,;<>]+\.[a
 export const ESTADOS_SALIDOS = ['enviado', 'entregado', 'rebotado', 'spam'] as const
 
 export const CAMBIO_ARQUETIPO = 'Cambió el arquetipo'
+export const LEAD_CERRADO = 'Lead cerrado'
 
 export type CadenaRegla = { id: string; disparador: string; arquetipos: string[] }
 export type InscripcionPrevia = { cadena: CadenaRegla; estado: string; motivo: string | null }
@@ -50,18 +51,20 @@ export type InscripcionPrevia = { cadena: CadenaRegla; estado: string; motivo: s
 /**
  * Cómo entra solo un lead a la cadena de su arquetipo, según por dónde pasó:
  * nunca estuvo en una (nueva), viene de otra porque le cambiaron el arquetipo
- * (cambio) o vuelve a una que dejó por eso mismo (retomar). Null = no entra:
- * está en una, ya la terminó o salió por otro motivo.
+ * (cambio) o vuelve a una que dejó por eso mismo o por haberse perdido
+ * (retomar). Null = no entra: está en una, ya la terminó o salió por otro motivo.
  */
 export function modoEntrada(cadena: CadenaRegla, previas: InscripcionPrevia[], arquetipo: string): 'nueva' | 'cambio' | 'retomar' | null {
   if (previas.some((p) => p.estado === 'activa' || p.estado === 'pausada')) return null
   const suyas = previas.filter((p) => p.cadena.disparador === cadena.disparador)
   if (cadena.disparador === 'compra') return suyas.length ? null : 'nueva'
-  const porCambio = suyas.every((p) =>
+  const puedeSeguir = suyas.every((p) =>
     p.motivo === CAMBIO_ARQUETIPO
+    // Se reabrió, o ahora está perdido por un motivo que sigue con mails
+    || p.motivo === LEAD_CERRADO
     // Terminó la de su arquetipo anterior: el nuevo tiene la suya
     || (p.cadena.id !== cadena.id && p.estado === 'terminada' && p.cadena.arquetipos.length > 0 && !p.cadena.arquetipos.includes(arquetipo)))
-  if (!porCambio) return null
+  if (!puedeSeguir) return null
   if (suyas.some((p) => p.cadena.id === cadena.id)) return 'retomar'
   return suyas.length ? 'cambio' : 'nueva'
 }

@@ -1,20 +1,22 @@
 /**
  * Quién está en qué cadena. Un lead recibe una sola cadena a la vez: entra
  * solo con el disparador (salió la propuesta, se ganó) según su arquetipo, y
- * sale si compra, si se pierde, si cambia de arquetipo o si se da de baja. Al
- * cambiar de arquetipo pasa a la cadena del nuevo; si vuelve, retoma la anterior.
+ * sale si compra, si cambia de arquetipo, si se da de baja o si se pierde por
+ * un motivo que no sigue con mails (MOTIVOS_SIGUEN_MAILS). Al cambiar de
+ * arquetipo pasa a la cadena del nuevo; si vuelve, retoma la anterior.
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm'
 import { db } from '@/db'
 import { activityLog, contacts, leads, mailBajas, mailCadenas, mailEnvios, mailInscripciones, mailPasos } from '@/db/schema'
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors'
 import { arquetipoDeCampos } from '@/lib/leads/arquetipo'
+import { MOTIVOS_SIGUEN_MAILS, perdidoSigueConMails } from '@/lib/leads/motivos-perdida'
 import {
-  avanceAlCambiar, CAMBIO_ARQUETIPO, DIA_MS, emailValido, ESTADOS_SALIDOS, modoEntrada, normalizarEmail, type Avance, type InscripcionPrevia,
+  avanceAlCambiar, CAMBIO_ARQUETIPO, DIA_MS, emailValido, ESTADOS_SALIDOS, LEAD_CERRADO, modoEntrada, normalizarEmail, type Avance, type InscripcionPrevia,
 } from './reglas'
 
 export type Cadena = typeof mailCadenas.$inferSelect
-type Lead = Pick<typeof leads.$inferSelect, 'isOpen' | 'wonAt' | 'deletedAt' | 'customFields'>
+type Lead = Pick<typeof leads.$inferSelect, 'isOpen' | 'wonAt' | 'deletedAt' | 'motivoPerdida' | 'customFields'>
 
 /** El arquetipo se identifica unos segundos después de salir la propuesta */
 const ESPERA_ARQUETIPO_MS = 10 * 60_000
@@ -23,14 +25,14 @@ const ESPERA_ARQUETIPO_MS = 10 * 60_000
 export function motivoSalida(
   cadena: Pick<Cadena, 'disparador' | 'arquetipos'>,
   lead: Lead,
-  o: { email: string; baja: boolean; manual: boolean },
+  o: { email: string; baja: boolean; manual: boolean; comproDespues?: boolean },
 ): string | null {
   if (lead.deletedAt) return 'Lead borrado'
   if (o.baja) return 'No recibe más mails'
   if (!emailValido(o.email)) return 'Sin mail válido'
   if (cadena.disparador === 'compra') return null
-  if (lead.wonAt) return 'Compró'
-  if (!lead.isOpen) return 'Lead cerrado'
+  if (lead.wonAt || o.comproDespues) return 'Compró'
+  if (!lead.isOpen && !perdidoSigueConMails(lead.motivoPerdida)) return LEAD_CERRADO
   const arq = arquetipoDeCampos(lead.customFields)?.codigo
   if (!o.manual && arq && cadena.arquetipos.length > 0 && !cadena.arquetipos.includes(arq)) return CAMBIO_ARQUETIPO
   return null
@@ -42,6 +44,22 @@ export async function bajasEntre(emails: string[]): Promise<Set<string>> {
   const r = await db.select({ email: mailBajas.email }).from(mailBajas).where(inArray(mailBajas.email, emails))
   return new Set(r.map((x) => x.email))
 }
+
+/** Última compra de cada dirección: si un lead perdido vuelve a escribir, se crea otro lead con el mismo contacto. */
+async function comprasPorEmail(emails: string[]): Promise<Map<string, Date>> {
+  if (emails.length === 0) return new Map()
+  const r = await db
+    .select({ email: contacts.email, wonAt: leads.wonAt })
+    .from(leads)
+    .innerJoin(contacts, eq(contacts.id, leads.contactId))
+    .where(and(isNotNull(leads.wonAt), isNull(leads.deletedAt), inArray(sql`lower(trim(${contacts.email}))`, emails)))
+    .orderBy(leads.wonAt)
+  return new Map(r.map((x) => [normalizarEmail(x.email), x.wonAt!]))
+}
+
+/** ¿Esa dirección compró por otro lead después de que este se perdiera? */
+const comproDespues = (lead: Pick<typeof leads.$inferSelect, 'isOpen' | 'perdidoAt'>, compra: Date | undefined): boolean =>
+  !lead.isOpen && !!compra && (!lead.perdidoAt || compra >= lead.perdidoAt)
 
 /** Saca a un lead de una cadena y cancela lo que estaba por salir. */
 export async function detenerInscripciones(cond: SQL, motivo: string): Promise<number> {
@@ -68,10 +86,11 @@ export async function sacarLosQueNoCorresponden(): Promise<void> {
     .innerJoin(leads, eq(leads.id, mailInscripciones.leadId))
     .innerJoin(contacts, eq(contacts.id, leads.contactId))
     .where(inArray(mailInscripciones.estado, ['activa', 'pausada']))
-  const bajas = await bajasEntre(filas.map((f) => normalizarEmail(f.email)))
+  const emails = filas.map((f) => normalizarEmail(f.email))
+  const [bajas, compras] = [await bajasEntre(emails), await comprasPorEmail(emails)]
   for (const f of filas) {
     const email = normalizarEmail(f.email)
-    const motivo = motivoSalida(f.c, f.l, { email, baja: bajas.has(email), manual: f.i.manual })
+    const motivo = motivoSalida(f.c, f.l, { email, baja: bajas.has(email), manual: f.i.manual, comproDespues: comproDespues(f.l, compras.get(email)) })
     if (motivo) await detenerInscripciones(eq(mailInscripciones.id, f.i.id), motivo)
   }
 }
@@ -84,7 +103,8 @@ export type CandidatoCadena = {
 /**
  * Leads que cumplen el disparador y el arquetipo y pueden entrar (modoEntrada).
  * `desde` null = también los de antes de activarla. A quien le cambiaron el
- * arquetipo no se le mira la fecha: ya venía recibiendo mails.
+ * arquetipo no se le mira la fecha: ya venía recibiendo mails. Los perdidos por
+ * un motivo que sigue con mails también entran, salvo al sumar a los de antes.
  */
 export async function candidatosCadena(cadena: Cadena, desde: Date | null, ahora = new Date()): Promise<CandidatoCadena[]> {
   const compra = cadena.disparador === 'compra'
@@ -105,17 +125,22 @@ export async function candidatosCadena(cadena: Cadena, desde: Date | null, ahora
       isNotNull(contacts.email),
       compra
         ? and(isNotNull(leads.wonAt), desde ? gte(leads.wonAt, desde) : undefined)
-        : and(eq(leads.isOpen, true), isNull(leads.wonAt), isNotNull(propuesta.primera)),
+        : and(
+            or(eq(leads.isOpen, true), inArray(leads.motivoPerdida, [...MOTIVOS_SIGUEN_MAILS])),
+            isNull(leads.wonAt), isNotNull(propuesta.primera),
+          ),
     ))
     .orderBy(desc(leads.createdAt))
 
   const vistos = await emailsEnCadena()
   const previas = await inscripcionesPrevias(filas.map((f) => f.lead.id))
-  const bajas = await bajasEntre(filas.map((f) => normalizarEmail(f.email)))
+  const emails = filas.map((f) => normalizarEmail(f.email))
+  const [bajas, compras] = [await bajasEntre(emails), await comprasPorEmail(emails)]
   const salida: CandidatoCadena[] = []
   for (const f of filas) {
     const email = normalizarEmail(f.email)
     if (!emailValido(email) || vistos.has(email) || bajas.has(email)) continue
+    if (!compra && !f.lead.isOpen && (!desde || comproDespues(f.lead, compras.get(email)))) continue
     const arq = arquetipoDeCampos(f.lead.customFields)?.codigo
     const modo = modoEntrada(cadena, previas.get(f.lead.id) ?? [], arq ?? 'sin_definir')
     if (!modo) continue

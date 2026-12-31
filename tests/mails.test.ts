@@ -38,6 +38,10 @@ describe('modoEntrada', () => {
     expect(modoEntrada(b, [previa(a, 'terminada')], 'distribuidor')).toBe('cambio')
     expect(modoEntrada(a, [previa(a, 'detenida', CAMBIO_ARQUETIPO), previa(b, 'detenida', CAMBIO_ARQUETIPO)], 'mostrador')).toBe('retomar')
   })
+  it('retoma si se había cortado por perdido y ahora corresponde', () => {
+    expect(modoEntrada(a, [previa(a, 'detenida', 'Lead cerrado')], 'mostrador')).toBe('retomar')
+    expect(modoEntrada(b, [previa(a, 'detenida', 'Lead cerrado')], 'distribuidor')).toBe('cambio')
+  })
   it('no entra si está en una, si terminó la suya o si salió por otra cosa', () => {
     expect(modoEntrada(b, [previa(a, 'activa')], 'distribuidor')).toBeNull()
     expect(modoEntrada(a, [previa(a, 'terminada')], 'mostrador')).toBeNull()
@@ -83,7 +87,7 @@ describe('enVentana', () => {
 
 describe('motivoSalida', () => {
   const cadena = { disparador: 'propuesta', arquetipos: ['mostrador'] }
-  const lead = { isOpen: true, wonAt: null, deletedAt: null, customFields: { arquetipo: 'mostrador' } }
+  const lead = { isOpen: true, wonAt: null, deletedAt: null, motivoPerdida: null as string | null, customFields: { arquetipo: 'mostrador' } }
   const o = { email: 'a@b.com', baja: false, manual: false }
   it('sigue si nada cambió', () => expect(motivoSalida(cadena, lead, o)).toBeNull())
   it('sale por compra, pérdida, baja y arquetipo', () => {
@@ -91,6 +95,17 @@ describe('motivoSalida', () => {
     expect(motivoSalida(cadena, { ...lead, isOpen: false }, o)).toBe('Lead cerrado')
     expect(motivoSalida(cadena, lead, { ...o, baja: true })).toBe('No recibe más mails')
     expect(motivoSalida(cadena, { ...lead, customFields: { arquetipo: 'distribuidor' } }, o)).toBe('Cambió el arquetipo')
+  })
+  it('perdido: sigue o se corta según el motivo', () => {
+    const perdido = (motivoPerdida: string | null) => motivoSalida(cadena, { ...lead, isOpen: false, motivoPerdida }, o)
+    for (const m of ['no_era_el_momento', 'no_califica', 'sin_respuesta']) expect(perdido(m)).toBeNull()
+    for (const m of ['precio', 'minimos', 'inversion_packaging', 'otro_proveedor', 'otro', null]) expect(perdido(m)).toBe('Lead cerrado')
+  })
+  it('perdido que sigue: igual sale por baja, por compra y si compró con otro lead', () => {
+    const l = { ...lead, isOpen: false, motivoPerdida: 'no_era_el_momento' }
+    expect(motivoSalida(cadena, l, { ...o, baja: true })).toBe('No recibe más mails')
+    expect(motivoSalida(cadena, { ...l, wonAt: new Date() }, o)).toBe('Compró')
+    expect(motivoSalida(cadena, l, { ...o, comproDespues: true })).toBe('Compró')
   })
   it('puesto a mano no sale por el arquetipo', () => {
     expect(motivoSalida(cadena, { ...lead, customFields: { arquetipo: 'distribuidor' } }, { ...o, manual: true })).toBeNull()
