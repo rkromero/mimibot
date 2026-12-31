@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/db', () => ({ db: {} }))
 
-import { contenidoSchema, mailSchema, MAIL_VACIO } from '@/lib/mails/contenido'
+import { contenidoSchema, htmlDe, mailSchema } from '@/lib/mails/contenido'
 import { motivoSalida } from '@/lib/mails/inscripciones'
 import { emailValido, enVentana, proximoPaso } from '@/lib/mails/reglas'
-import { armarMail, personalizar, primerNombre } from '@/lib/mails/render'
+import { alFinal, armarMail, avisosHtml, personalizar, primerNombre } from '@/lib/mails/render'
 import { firmaValida } from '@/lib/mails/seguimiento'
 import datos from '@/lib/mails/semilla.json'
 
@@ -67,21 +67,56 @@ describe('armado del mail', () => {
     expect(personalizar('Hola, [nombre]:', { nombre: null })).toBe('Hola:')
     expect(personalizar('Para [empresa]', { nombre: null, empresa: 'Sur' })).toBe('Para Sur')
   })
-  it('no deja pasar HTML de los datos ni del texto', () => {
-    const m = armarMail({ ...MAIL_VACIO, contenido: { ...MAIL_VACIO.contenido, titulo: '<script>x</script> [empresa]' } }, { ...datosLead, empresa: '<b>' })
+  const armar = (html: string, d = {}) => armarMail({ asunto: 'Hola [nombre]', previo: 'Para [empresa]', html }, { ...datosLead, empresa: 'Sur', ...d })
+  const conClic = { enlace: (_: string, n: number) => `https://crm.test/c/${n}` }
+
+  it('los datos del lead no pueden meter HTML', () => {
+    const m = armar('<body><p title="[empresa]">[empresa]</p></body>', { empresa: '"><script>$&' })
     expect(m.html).not.toContain('<script>')
-    expect(m.html).toContain('&lt;b&gt;')
+    expect(m.html).toContain('>&quot;&gt;&lt;script&gt;$&amp;</p>')
   })
-  it('numera los enlaces, menos el de baja', () => {
-    const m = armarMail(MAIL_VACIO, { ...datosLead, enlace: (_, n) => `https://crm.test/c/${n}` })
-    expect(m.enlaces).toHaveLength(4)
-    expect(m.enlaces[1]).toMatch(/^https:\/\/wa\.me\/\d+\?text=/)
-    expect(m.html).toContain('href="https://crm.test/c/3"')
-    expect(m.html).toContain('href="https://crm.test/baja"')
+  it('sigue los enlaces web y deja quietos la baja, mailto y anclas', () => {
+    const m = armar(`<body><a class=x href='https://a.com/?x=1&amp;y=[nombre] [empresa]'>A</a><A HREF=http://b.com>B</A><a href="mailto:a@b.com">C</a><a href="#x">D</a><a href="[link_baja]">E</a></body>`, { ...conClic, empresa: 'Dulce & Sur' })
+    expect(m.enlaces).toEqual(['https://a.com/?x=1&y=Mar%C3%ADa Dulce%20%26%20Sur', 'http://b.com'])
+    expect(m.html).toContain('href="https://crm.test/c/0"')
+    expect(m.html).toContain('HREF="https://crm.test/c/1"')
+    for (const u of ['mailto:a@b.com', '#x', 'https://crm.test/baja']) expect(m.html).toContain(`href="${u}"`)
+  })
+  it('entiende el enlace de baja como lo dejan otros editores, y si falta lo agrega una sola vez', () => {
+    for (const u of ['http://[link_baja]', '%5Blink_baja%5D']) {
+      expect(armar(`<body><a href="${u}">x</a></body>`).html.match(/href="https:\/\/crm\.test\/baja"/g)).toHaveLength(1)
+    }
+    expect(armar('<body><p>x</p></body>').html).toMatch(/href="https:\/\/crm\.test\/baja"[^>]*>darte de baja<\/a>\.<\/p><\/body>/)
+  })
+  it('acepta un pedazo de código sin página y completa las imágenes propias', () => {
+    const m = armar('<p>Hola, [nombre]:</p><img src="/mails/x.png"><img src="//cdn.com/y.png"><td style="background:url(/mails/z.png)">')
+    expect(m.html).toMatch(/^<!DOCTYPE html>/)
+    expect(m.html).toContain('Hola, María:')
+    expect(m.html).toContain('src="https://crm.test/mails/x.png"')
+    expect(m.html).toContain('src="//cdn.com/y.png"')
+    expect(m.html).toContain('url(https://crm.test/mails/z.png)')
+    expect(m.html).toMatch(/<body[^>]*>\s*<div style="display:none[^>]*>Para Sur<\/div>/)
+    expect(alFinal('<html><body>x</html>', '!')).toBe('<html><body>x!</body></html>')
+  })
+  it('arma la versión sin formato', () => {
+    const { texto } = armar('<html><head><style>p{}</style></head><body><h1>T&iacute;tulo</h1><p>Uno<br>dos</p><ul><li>Punto</li></ul><a href="https://a.com">Ver</a></body></html>')
+    expect(texto).toMatch(/^Título\n\nUno\ndos\n\n- Punto\n\nVer \(https:\/\/a\.com\)/)
+    expect(texto).toContain('darte de baja (https://crm.test/baja)')
+  })
+  it('avisa lo que no va a andar', () => {
+    expect(avisosHtml('<a href="[link_baja]">x</a><img src="https://a.com/x.png">')).toEqual([])
+    expect(avisosHtml('<img src="images/foto.png"><img src="data:image/png;base64,x"><script></script>')).toHaveLength(4)
   })
   it('los 90 mails cargados son válidos y las cadenas los encuentran', () => {
     expect(datos.mails).toHaveLength(90)
-    for (const m of datos.mails) expect(armarMail(mailSchema.parse(m), datosLead).html).not.toMatch(/\[(nombre|empresa)\]/)
+    for (const m of datos.mails) {
+      const html = htmlDe(m.contenido)
+      expect(avisosHtml(html)).toEqual([])
+      const r = armarMail(mailSchema.parse({ ...m, html }), datosLead)
+      expect(r.html).not.toMatch(/\[(nombre|empresa|link_baja)\]/)
+      expect(r.html.match(/href="https:\/\/crm\.test\/baja"/g)).toHaveLength(1)
+      expect(r.enlaces.length).toBeGreaterThanOrEqual(3)
+    }
     const claves = new Set(datos.mails.map((m) => m.clave))
     for (const c of datos.cadenas) {
       expect(new Set(c.pasos.map((p) => p.dia)).size).toBe(c.pasos.length)
@@ -90,7 +125,7 @@ describe('armado del mail', () => {
   })
   it('solo acepta imágenes propias', () => {
     const portada = { src: 'https://otro.com/x.png', alt: '' }
-    expect(contenidoSchema.safeParse({ ...MAIL_VACIO.contenido, titulo: 'x', portada }).success).toBe(false)
+    expect(contenidoSchema.safeParse({ ...datos.mails[0]!.contenido, portada }).success).toBe(false)
   })
 })
 

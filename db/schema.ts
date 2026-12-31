@@ -1201,7 +1201,7 @@ export const mails = pgTable('mails', {
   nombre: text('nombre').notNull(),
   asunto: text('asunto').notNull(),
   previo: text('previo').notNull().default(''),
-  /** ContenidoMail de lib/mails/contenido.ts */
+  /** { html }, o los bloques de lib/mails/contenido.ts en los que vinieron cargados y no se editaron */
   contenido: jsonb('contenido').notNull(),
   createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),

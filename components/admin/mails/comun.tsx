@@ -59,7 +59,7 @@ export function Modal({ titulo, onClose, children, pie, ancho = 'md:max-w-3xl' }
 
 /** El mail dibujado, aislado de la pantalla: no corre nada de lo que traiga. */
 export function VistaMail({ html, className }: { html: string; className?: string }) {
-  return <iframe title="Vista del mail" sandbox="allow-popups" srcDoc={html.replace('<head>', '<head><base target="_blank">')} className={cn('w-full bg-white border border-border rounded-md', className)} />
+  return <iframe title="Vista del mail" sandbox="allow-popups" srcDoc={html.replace(/<head\b[^>]*>/i, '$&<base target="_blank">')} className={cn('w-full bg-white border border-border rounded-md', className)} />
 }
 
 export function Vacio({ titulo, texto }: { titulo: string; texto: string }) {

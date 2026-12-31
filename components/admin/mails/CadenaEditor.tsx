@@ -87,7 +87,7 @@ export default function CadenaEditor({ cadena, onClose, onGuardado }: { cadena: 
               if (e.target.value) setPasos([...pasos, { mailId: e.target.value, dia: pasos.length ? pasos[pasos.length - 1]!.dia + 7 : 0 }])
             }}>
               <option value="">Sumar un mail a la cadena…</option>
-              {libres.map((m) => <option key={m.id} value={m.id}>{m.nombre}{m.etiqueta && ` (${m.etiqueta})`}</option>)}
+              {libres.map((m) => <option key={m.id} value={m.id}>{m.nombre}{m.cadenas[0] && ` (${m.cadenas[0].nombre})`}</option>)}
             </select>
           </div>
         </div>

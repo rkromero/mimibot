@@ -1,5 +1,6 @@
-/** Un mail guardado como bloques: así se edita desde el CRM sin tocar HTML. */
+/** Un mail se guarda como código HTML. Los que vinieron cargados están en bloques hasta que se editan. */
 import { z } from 'zod'
+import { htmlDeBloques } from './plantilla'
 
 export const ICONOS = [
   'balanza', 'bandera', 'barras', 'cafe', 'caja', 'cal', 'camara', 'camion', 'candado', 'chat', 'check', 'doc',
@@ -49,18 +50,14 @@ export const mailSchema = z.object({
   nombre: z.string().trim().min(1, 'Poné un nombre').max(150),
   asunto: z.string().trim().min(1, 'Falta el asunto').max(200),
   previo: z.string().trim().max(250),
-  contenido: contenidoSchema,
+  html: z.string().trim().min(1, 'Falta el código HTML').max(500_000, 'El código es demasiado largo'),
 })
 export type MailInput = z.infer<typeof mailSchema>
 
-export const MAIL_VACIO: MailInput = {
-  nombre: '',
-  asunto: '',
-  previo: '',
-  contenido: {
-    etiqueta: '', detalle: '', titulo: '', fondo: 'rojo', portada: null,
-    bloques: [{ tipo: 'parrafo', texto: '' }],
-    proximo: '', boton: 'Escribir por WhatsApp', whatsapp: 'Hola, recibí su mail y quiero hacerles una consulta.',
-    motivo: 'Recibís este mail porque nos pediste una propuesta.',
-  },
+const htmlSchema = z.object({ html: z.string().min(1) })
+
+/** El código de un mail guardado, esté como HTML o todavía en bloques. */
+export function htmlDe(contenido: unknown): string {
+  const r = htmlSchema.safeParse(contenido)
+  return r.success ? r.data.html : htmlDeBloques(contenidoSchema.parse(contenido))
 }

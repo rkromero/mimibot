@@ -84,7 +84,7 @@ export default function NuevaCampana({ cfg, onClose, onCreada }: { cfg?: EstadoM
         <Campo label="Mail" ayuda="Si necesitás uno nuevo, creálo antes en la pestaña Mails.">
           <select className={inputClass} value={mailId} onChange={(e) => setMailId(e.target.value)}>
             <option value="">Elegir un mail…</option>
-            {mails.map((m) => <option key={m.id} value={m.id}>{m.nombre}{m.etiqueta && ` (${m.etiqueta})`}</option>)}
+            {mails.map((m) => <option key={m.id} value={m.id}>{m.nombre}{m.cadenas[0] && ` (${m.cadenas[0].nombre})`}</option>)}
           </select>
         </Campo>
         <div className="grid md:grid-cols-3 gap-4">

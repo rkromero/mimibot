@@ -11,7 +11,7 @@ import { detenerInscripciones } from './inscripciones'
 
 export async function listarMails() {
   const filas = await db
-    .select({ id: mails.id, nombre: mails.nombre, asunto: mails.asunto, contenido: mails.contenido, updatedAt: mails.updatedAt, ...totales })
+    .select({ id: mails.id, nombre: mails.nombre, asunto: mails.asunto, updatedAt: mails.updatedAt, ...totales })
     .from(mails)
     .leftJoin(mailEnvios, eq(mailEnvios.mailId, mails.id))
     .where(isNull(mails.archivadoAt))
@@ -22,15 +22,15 @@ export async function listarMails() {
     .from(mailPasos)
     .innerJoin(mailCadenas, eq(mailCadenas.id, mailPasos.cadenaId))
     .where(isNull(mailCadenas.archivadaAt))
-  return filas.map(({ contenido, ...m }) => ({
+  return filas.map((m) => ({
     ...m,
-    etiqueta: (contenido as { etiqueta?: string }).etiqueta ?? '',
     cadenas: enCadenas.filter((c) => c.mailId === m.id).map((c) => ({ id: c.cadenaId, nombre: c.cadena, dia: c.dia })),
   }))
 }
 export type MailLista = Awaited<ReturnType<typeof listarMails>>[number]
 
-export async function guardarMail(id: string | null, d: MailInput): Promise<string> {
+export async function guardarMail(id: string | null, { html, ...resto }: MailInput): Promise<string> {
+  const d = { ...resto, contenido: { html } }
   if (!id) return (await db.insert(mails).values(d).returning({ id: mails.id }))[0]!.id
   const [r] = await db
     .update(mails)

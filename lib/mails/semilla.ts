@@ -2,7 +2,7 @@
 import { sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { mailCadenas, mailPasos, mails } from '@/db/schema'
-import { mailSchema } from './contenido'
+import { contenidoSchema } from './contenido'
 import datos from './semilla.json'
 
 let cargada = false
@@ -15,7 +15,7 @@ export async function asegurarSemilla(): Promise<void> {
     if (await tx.query.mails.findFirst({ columns: { id: true } })) return
     const filas = await tx
       .insert(mails)
-      .values(datos.mails.map((m) => ({ clave: m.clave, ...mailSchema.parse(m) })))
+      .values(datos.mails.map((m) => ({ ...m, contenido: contenidoSchema.parse(m.contenido) })))
       .returning({ id: mails.id, clave: mails.clave })
     const ids = new Map(filas.map((f) => [f.clave, f.id]))
     for (const [orden, c] of datos.cadenas.entries()) {

@@ -162,7 +162,7 @@ async function mandar(e: Envio, cfg: ConfigMails): Promise<Resultado> {
     armado = armarEnvio(f.mail, { nombre: f.nombre, empresa: f.lead.empresa }, e.id, base)
   } catch (err) {
     console.error('[mails] contenido inválido', { mailId: f.mail.id, err })
-    await cerrar(e.id, 'fallido', 'El mail tiene un bloque mal cargado')
+    await cerrar(e.id, 'fallido', 'El código del mail está mal cargado')
     await avanzarCadena(e, new Date())
     return 'descartado'
   }

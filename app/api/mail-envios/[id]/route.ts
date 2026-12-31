@@ -4,7 +4,7 @@ import { leads, mailEnvios, mails, contacts } from '@/db/schema'
 import { NotFoundError } from '@/lib/errors'
 import { conAccesoAlLead, uuid } from '@/lib/mails/api'
 import { urlPublica } from '@/lib/mails/config'
-import { contenidoSchema } from '@/lib/mails/contenido'
+import { htmlDe } from '@/lib/mails/contenido'
 import { armarMail } from '@/lib/mails/render'
 
 /** El mail tal como salió, o como va a salir si todavía está en la cola. */
@@ -23,7 +23,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     if (!e) throw new NotFoundError('Mail')
     if (!e.envio.html) {
       const m = armarMail(
-        { ...e.mail, contenido: contenidoSchema.parse(e.mail.contenido) },
+        { ...e.mail, html: htmlDe(e.mail.contenido) },
         { baseUrl: '', nombre: e.nombre, empresa: e.empresa, urlBaja: '#' },
       )
       return { asunto: m.asunto, html: m.html }
