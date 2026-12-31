@@ -1,5 +1,5 @@
 /** Consultas del registro de envíos: el general y el de cada lead. */
-import { and, desc, eq, ilike, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '@/db'
 import { contacts, leads, mailBajas, mailCadenas, mailCampanas, mailEnvios, mailInscripciones, mailPasos, mails } from '@/db/schema'
@@ -91,7 +91,11 @@ export async function mailsDelLead(leadId: string) {
       .from(mailEnvios)
       .where(eq(mailEnvios.inscripcionId, ins.i.id))
     const vigente = ins.i.estado === 'activa' || ins.i.estado === 'pausada'
-    const listos = new Set(suyos.filter((s) => s.estado !== 'pendiente').map((s) => s.mailId))
+    const recibidos = await db
+      .select({ mailId: mailEnvios.mailId })
+      .from(mailEnvios)
+      .where(and(inArray(mailEnvios.estado, [...ESTADOS_SALIDOS]), or(eq(mailEnvios.leadId, leadId), eq(mailEnvios.email, email))))
+    const listos = new Set([...suyos.filter((s) => s.estado !== 'pendiente'), ...recibidos].map((s) => s.mailId))
     const sig = vigente ? proximoPaso(pasos, ins.i, listos) : null
     cadena = {
       nombre: ins.cadena, estado: ins.i.estado, motivo: ins.i.motivo,

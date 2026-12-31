@@ -6,7 +6,7 @@
  *      hasta el tope diario y dentro del horario.
  * Con el interruptor general apagado no hace nada.
  */
-import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import { Resend } from 'resend'
 import { db } from '@/db'
 import { contacts, leads, mailCadenas, mailCampanas, mailConfig, mailEnvios, mailInscripciones, mailPasos, mails } from '@/db/schema'
@@ -100,10 +100,22 @@ async function encolarPasos(ahora: Date): Promise<void> {
     .from(mailEnvios)
     .where(inArray(mailEnvios.inscripcionId, activas.map((a) => a.i.id)))
 
+  const recibidos = await db
+    .select({ email: mailEnvios.email, leadId: mailEnvios.leadId, mailId: mailEnvios.mailId })
+    .from(mailEnvios)
+    .where(and(
+      inArray(mailEnvios.estado, [...ESTADOS_SALIDOS]),
+      or(inArray(mailEnvios.leadId, activas.map((a) => a.i.leadId)), inArray(mailEnvios.email, activas.map((a) => normalizarEmail(a.email)))),
+    ))
+
   for (const { i, email } of activas) {
     const suyos = previos.filter((p) => p.inscripcionId === i.id)
     if (suyos.some((p) => p.estado === 'pendiente')) continue
-    const sig = proximoPaso(pasos.filter((p) => p.cadenaId === i.cadenaId), i, new Set(suyos.map((p) => p.mailId)))
+    const sig = proximoPaso(pasos.filter((p) => p.cadenaId === i.cadenaId), i, new Set([
+      ...suyos.map((p) => p.mailId),
+      // Ya le llegó por otro lado: a mano, en una campaña o por otra cadena
+      ...recibidos.filter((r) => r.leadId === i.leadId || r.email === normalizarEmail(email)).map((r) => r.mailId),
+    ]))
     if (!sig) {
       await db.update(mailInscripciones).set({ estado: 'terminada', updatedAt: ahora }).where(eq(mailInscripciones.id, i.id))
       continue
@@ -148,6 +160,7 @@ async function mandar(e: Envio, cfg: ConfigMails): Promise<Resultado> {
     : f.lead.deletedAt ? 'Lead borrado'
     : !emailValido(email) ? 'Sin mail válido'
     : (await bajasEntre([email])).has(email) ? 'No recibe más mails'
+    : (await yaLoRecibio(e.mailId, e.leadId, email)) ? 'Ya había recibido este mail'
     : null
   if (motivo) {
     await cerrar(e.id, 'omitido', motivo)
@@ -205,6 +218,15 @@ async function mandar(e: Envio, cfg: ConfigMails): Promise<Resultado> {
   return 'enviado'
 }
 
+/** El mismo mail, por el camino que sea, a ese lead o a esa dirección. */
+async function yaLoRecibio(mailId: string, leadId: string, email: string, estados: string[] = [...ESTADOS_SALIDOS]): Promise<boolean> {
+  const r = await db.query.mailEnvios.findFirst({
+    where: and(eq(mailEnvios.mailId, mailId), inArray(mailEnvios.estado, estados), or(eq(mailEnvios.leadId, leadId), eq(mailEnvios.email, email))),
+    columns: { id: true },
+  })
+  return !!r
+}
+
 /** Errores de la cuenta: no son culpa de este mail, así que queda esperando. */
 const DE_CUENTA = [
   'rate_limit_exceeded', 'daily_quota_exceeded', 'monthly_quota_exceeded', 'missing_api_key', 'invalid_api_key', 'invalid_api_Key',
@@ -242,9 +264,6 @@ export async function encolarAMano(leadId: string, mailId: string, userId: strin
   const email = normalizarEmail(f.email)
   if (!emailValido(email)) throw new ValidationError('El lead no tiene un mail válido')
   if ((await bajasEntre([email])).has(email)) throw new ValidationError('Esa dirección no recibe más mails')
-  const repetido = await db.query.mailEnvios.findFirst({
-    where: and(eq(mailEnvios.leadId, leadId), eq(mailEnvios.mailId, mailId), inArray(mailEnvios.estado, ['pendiente', ...ESTADOS_SALIDOS])),
-  })
-  if (repetido) throw new ValidationError('Ese mail ya se le mandó o está por salir')
+  if (await yaLoRecibio(mailId, leadId, email, ['pendiente', ...ESTADOS_SALIDOS])) throw new ValidationError('Ese mail ya se le mandó o está por salir')
   await db.insert(mailEnvios).values({ leadId, mailId, email, asunto: mail.asunto, creadoPor: userId })
 }

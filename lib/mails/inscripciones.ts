@@ -1,19 +1,21 @@
 /**
  * Quién está en qué cadena. Un lead recibe una sola cadena a la vez: entra
  * solo con el disparador (salió la propuesta, se ganó) según su arquetipo, y
- * sale si compra, si se pierde, si cambia de arquetipo o si se da de baja.
+ * sale si compra, si se pierde, si cambia de arquetipo o si se da de baja. Al
+ * cambiar de arquetipo pasa a la cadena del nuevo; si vuelve, retoma la anterior.
  */
 import { and, desc, eq, gte, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm'
 import { db } from '@/db'
-import { activityLog, contacts, leads, mailBajas, mailCadenas, mailEnvios, mailInscripciones } from '@/db/schema'
+import { activityLog, contacts, leads, mailBajas, mailCadenas, mailEnvios, mailInscripciones, mailPasos } from '@/db/schema'
 import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors'
 import { arquetipoDeCampos } from '@/lib/leads/arquetipo'
-import { DIA_MS, emailValido, normalizarEmail } from './reglas'
+import {
+  avanceAlCambiar, CAMBIO_ARQUETIPO, DIA_MS, emailValido, ESTADOS_SALIDOS, modoEntrada, normalizarEmail, type Avance, type InscripcionPrevia,
+} from './reglas'
 
 export type Cadena = typeof mailCadenas.$inferSelect
 type Lead = Pick<typeof leads.$inferSelect, 'isOpen' | 'wonAt' | 'deletedAt' | 'customFields'>
 
-const CAMBIO_ARQUETIPO = 'Cambió el arquetipo'
 /** El arquetipo se identifica unos segundos después de salir la propuesta */
 const ESPERA_ARQUETIPO_MS = 10 * 60_000
 
@@ -74,11 +76,15 @@ export async function sacarLosQueNoCorresponden(): Promise<void> {
   }
 }
 
-export type CandidatoCadena = { leadId: string; nombre: string; empresa: string | null; email: string }
+export type CandidatoCadena = {
+  leadId: string; nombre: string; empresa: string | null; email: string
+  modo: 'nueva' | 'cambio' | 'retomar'; propuestaAt: Date | null
+}
 
 /**
- * Leads que cumplen el disparador y el arquetipo y nunca estuvieron en una
- * cadena de ese disparador. `desde` null = también los de antes de activarla.
+ * Leads que cumplen el disparador y el arquetipo y pueden entrar (modoEntrada).
+ * `desde` null = también los de antes de activarla. A quien le cambiaron el
+ * arquetipo no se le mira la fecha: ya venía recibiendo mails.
  */
 export async function candidatosCadena(cadena: Cadena, desde: Date | null, ahora = new Date()): Promise<CandidatoCadena[]> {
   const compra = cadena.disparador === 'compra'
@@ -100,33 +106,44 @@ export async function candidatosCadena(cadena: Cadena, desde: Date | null, ahora
       compra
         ? and(isNotNull(leads.wonAt), desde ? gte(leads.wonAt, desde) : undefined)
         : and(eq(leads.isOpen, true), isNull(leads.wonAt), isNotNull(propuesta.primera)),
-      sql`NOT EXISTS (
-        SELECT 1 FROM mail_inscripciones i JOIN mail_cadenas c ON c.id = i.cadena_id
-        WHERE i.lead_id = ${leads.id} AND (
-          i.cadena_id = ${cadena.id} OR i.estado IN ('activa','pausada')
-          OR (c.disparador = ${cadena.disparador} AND i.motivo IS DISTINCT FROM ${CAMBIO_ARQUETIPO})
-        ))`,
     ))
     .orderBy(desc(leads.createdAt))
 
   const vistos = await emailsEnCadena()
+  const previas = await inscripcionesPrevias(filas.map((f) => f.lead.id))
   const bajas = await bajasEntre(filas.map((f) => normalizarEmail(f.email)))
   const salida: CandidatoCadena[] = []
   for (const f of filas) {
     const email = normalizarEmail(f.email)
     if (!emailValido(email) || vistos.has(email) || bajas.has(email)) continue
-    if (!compra) {
-      // activity_log guarda la hora en UTC sin zona
-      const primera = new Date(`${f.primera!.replace(' ', 'T')}Z`)
-      if (desde && primera < desde) continue
-      const arq = arquetipoDeCampos(f.lead.customFields)?.codigo
+    const arq = arquetipoDeCampos(f.lead.customFields)?.codigo
+    const modo = modoEntrada(cadena, previas.get(f.lead.id) ?? [], arq ?? 'sin_definir')
+    if (!modo) continue
+    const primera = f.primera ? deActividad(f.primera) : null
+    if (!compra && primera) {
+      if (desde && modo === 'nueva' && primera < desde) continue
       if (!arq && ahora.getTime() - primera.getTime() < ESPERA_ARQUETIPO_MS) continue
       if (cadena.arquetipos.length > 0 && !cadena.arquetipos.includes(arq ?? 'sin_definir')) continue
     }
     vistos.add(email)
-    salida.push({ leadId: f.lead.id, nombre: f.nombre, empresa: f.lead.empresa, email })
+    salida.push({ leadId: f.lead.id, nombre: f.nombre, empresa: f.lead.empresa, email, modo, propuestaAt: primera })
   }
   return salida
+}
+
+/** activity_log guarda la hora en UTC sin zona */
+const deActividad = (t: string) => new Date(`${t.replace(' ', 'T')}Z`)
+
+async function inscripcionesPrevias(leadIds: string[]): Promise<Map<string, InscripcionPrevia[]>> {
+  const r = new Map<string, InscripcionPrevia[]>()
+  if (leadIds.length === 0) return r
+  const filas = await db
+    .select({ leadId: mailInscripciones.leadId, estado: mailInscripciones.estado, motivo: mailInscripciones.motivo, cadena: mailCadenas })
+    .from(mailInscripciones)
+    .innerJoin(mailCadenas, eq(mailCadenas.id, mailInscripciones.cadenaId))
+    .where(inArray(mailInscripciones.leadId, leadIds))
+  for (const { leadId, ...p } of filas) r.set(leadId, [...(r.get(leadId) ?? []), p])
+  return r
 }
 
 /** Dos leads con el mismo mail no reciben dos cadenas a la vez. */
@@ -162,17 +179,52 @@ export async function inscribirNuevos(): Promise<number> {
   })
   let n = 0
   for (const c of cadenas) {
-    n += await insertar(c.id, (await candidatosCadena(c, c.activadaAt ?? new Date())).map((x) => x.leadId))
+    const entran = await candidatosCadena(c, c.activadaAt ?? new Date())
+    n += await insertar(c.id, entran.filter((x) => x.modo === 'nueva').map((x) => x.leadId))
+    for (const x of entran) {
+      if (x.modo === 'nueva') continue
+      await cambiarDeCadena(x.leadId, c.id, x.propuestaAt, false)
+      n++
+    }
   }
   return n
 }
+
+/** Pasa al lead a esta cadena, o lo devuelve a donde había quedado si ya estuvo. */
+async function cambiarDeCadena(leadId: string, cadenaId: string, propuestaAt: Date | null, manual: boolean): Promise<void> {
+  const ahora = new Date()
+  const previa = await db.query.mailInscripciones.findFirst({
+    where: and(eq(mailInscripciones.leadId, leadId), eq(mailInscripciones.cadenaId, cadenaId)),
+  })
+  const pasos = await db.select({ mailId: mailPasos.mailId, dia: mailPasos.dia }).from(mailPasos).where(eq(mailPasos.cadenaId, cadenaId))
+  const ultimo = await db.query.mailEnvios.findFirst({
+    where: and(eq(mailEnvios.leadId, leadId), inArray(mailEnvios.estado, [...ESTADOS_SALIDOS]), isNotNull(mailEnvios.enviadoAt)),
+    orderBy: [desc(mailEnvios.enviadoAt)],
+    columns: { enviadoAt: true },
+  })
+  const { inicioAt, ultimoDia, ultimoEnvioAt }: Avance = avanceAlCambiar(pasos, previa ?? null, { propuestaAt, ultimoMailAt: ultimo?.enviadoAt ?? null, ahora })
+  const avance = { inicioAt, ultimoDia, ultimoEnvioAt }
+  if (!previa) {
+    await db.insert(mailInscripciones).values({ leadId, cadenaId, manual, ...avance }).onConflictDoNothing()
+    return
+  }
+  await db
+    .update(mailInscripciones)
+    .set({ estado: 'activa', motivo: null, manual, ...avance, updatedAt: ahora })
+    .where(eq(mailInscripciones.id, previa.id))
+  // Lo que se canceló al salir vuelve a poder mandarse
+  await db.delete(mailEnvios).where(and(eq(mailEnvios.inscripcionId, previa.id), eq(mailEnvios.estado, 'cancelado')))
+}
+
+/** Los que se pueden sumar a mano; quien vuelve a su cadena la retoma solo. */
+export const candidatosActuales = async (cadena: Cadena) => (await candidatosCadena(cadena, null)).filter((x) => x.modo !== 'retomar')
 
 /** Suma a los leads que ya tenían propuesta antes de activar la cadena. */
 export async function inscribirActuales(cadenaId: string, desdeDia = 0): Promise<number> {
   const cadena = await db.query.mailCadenas.findFirst({ where: and(eq(mailCadenas.id, cadenaId), isNull(mailCadenas.archivadaAt)) })
   if (!cadena) throw new NotFoundError('Cadena')
   if (!cadena.activa) throw new ValidationError('Primero activá la cadena')
-  return insertar(cadena.id, (await candidatosCadena(cadena, null)).map((x) => x.leadId), desdeDia)
+  return insertar(cadena.id, (await candidatosActuales(cadena)).map((x) => x.leadId), desdeDia)
 }
 
 /** Pone a un lead en una cadena a mano, sacándolo de la que tuviera. */
@@ -195,17 +247,14 @@ export async function inscribirAMano(leadId: string, cadenaId: string): Promise<
     throw new ConflictError(previa.estado === 'activa' ? 'Ya está en esa cadena' : 'Ya recibió toda esa cadena')
   }
   await detenerInscripciones(and(eq(mailInscripciones.leadId, leadId), sql`${mailInscripciones.cadenaId} <> ${cadenaId}`)!, 'Pasó a otra cadena')
-  if (previa) {
-    // Retoma desde donde había quedado
-    await db
-      .update(mailInscripciones)
-      .set({ estado: 'activa', motivo: null, manual: true, updatedAt: new Date() })
-      .where(eq(mailInscripciones.id, previa.id))
-    // Lo que se canceló al salir vuelve a poder mandarse
-    await db.delete(mailEnvios).where(and(eq(mailEnvios.inscripcionId, previa.id), eq(mailEnvios.estado, 'cancelado')))
-  } else {
-    await db.insert(mailInscripciones).values({ leadId, cadenaId, manual: true })
-  }
+  const otra = await db.query.mailInscripciones.findFirst({ where: eq(mailInscripciones.leadId, leadId), columns: { id: true } })
+  const [p] = await db
+    .select({ primera: sql<string | null>`min(${activityLog.createdAt})` })
+    .from(activityLog)
+    .where(and(eq(activityLog.leadId, leadId), eq(activityLog.action, 'propuesta_enviada')))
+  // Sin cadena anterior arranca por la bienvenida; la de compra, siempre
+  const propuestaAt = otra && cadena.disparador === 'propuesta' && p?.primera ? deActividad(p.primera) : null
+  await cambiarDeCadena(leadId, cadenaId, propuestaAt, true)
 }
 
 export async function pausarOReanudar(leadId: string, accion: 'pausar' | 'reanudar' | 'sacar'): Promise<void> {

@@ -5,7 +5,7 @@ vi.mock('@/db', () => ({ db: {} }))
 
 import { contenidoSchema, htmlDe, mailSchema } from '@/lib/mails/contenido'
 import { motivoSalida } from '@/lib/mails/inscripciones'
-import { emailValido, enVentana, proximoPaso } from '@/lib/mails/reglas'
+import { avanceAlCambiar, CAMBIO_ARQUETIPO, emailValido, enVentana, modoEntrada, proximoPaso } from '@/lib/mails/reglas'
 import { alFinal, armarMail, avisosHtml, personalizar, primerNombre } from '@/lib/mails/render'
 import { firmaValida } from '@/lib/mails/seguimiento'
 import datos from '@/lib/mails/semilla.json'
@@ -24,6 +24,46 @@ describe('proximoPaso', () => {
     const conViejo = [...pasos, { mailId: 'z', dia: 1 }]
     expect(proximoPaso(conViejo, { inicioAt: dia(0), ultimoDia: 2, ultimoEnvioAt: dia(2) }, new Set(['a', 'b']))?.mailId).toBe('c')
     expect(proximoPaso(pasos, { inicioAt: dia(0), ultimoDia: 5, ultimoEnvioAt: dia(5) }, new Set(['a', 'b', 'c']))).toBeNull()
+  })
+})
+
+describe('modoEntrada', () => {
+  const cad = (id: string, arq: string, disparador = 'propuesta') => ({ id, disparador, arquetipos: [arq] })
+  const [a, b] = [cad('A', 'mostrador'), cad('B', 'distribuidor')]
+  const previa = (cadena: typeof a, estado: string, motivo: string | null = null) => ({ cadena, estado, motivo })
+  it('entra de nuevo, por cambio o retoma', () => {
+    expect(modoEntrada(a, [], 'mostrador')).toBe('nueva')
+    expect(modoEntrada(b, [previa(a, 'detenida', CAMBIO_ARQUETIPO)], 'distribuidor')).toBe('cambio')
+    expect(modoEntrada(b, [previa(a, 'terminada')], 'distribuidor')).toBe('cambio')
+    expect(modoEntrada(a, [previa(a, 'detenida', CAMBIO_ARQUETIPO), previa(b, 'detenida', CAMBIO_ARQUETIPO)], 'mostrador')).toBe('retomar')
+  })
+  it('no entra si está en una, si terminó la suya o si salió por otra cosa', () => {
+    expect(modoEntrada(b, [previa(a, 'activa')], 'distribuidor')).toBeNull()
+    expect(modoEntrada(a, [previa(a, 'terminada')], 'mostrador')).toBeNull()
+    expect(modoEntrada(cad('C', 'mostrador'), [previa(a, 'terminada')], 'mostrador')).toBeNull()
+    expect(modoEntrada(b, [previa(a, 'detenida', 'Lo sacaron a mano')], 'distribuidor')).toBeNull()
+    expect(modoEntrada(cad('D', 'x', 'compra'), [previa(a, 'detenida', 'Compró')], 'x')).toBe('nueva')
+  })
+})
+
+describe('avanceAlCambiar', () => {
+  const nada = new Set<string>()
+  const sigue = (previo: Parameters<typeof avanceAlCambiar>[1], o: { propuesta: number; ultimo: number | null; hoy: number }) =>
+    proximoPaso(pasos, avanceAlCambiar(pasos, previo, { propuestaAt: dia(o.propuesta), ultimoMailAt: o.ultimo === null ? null : dia(o.ultimo), ahora: dia(o.hoy) }), nada)
+  it('con la propuesta del día manda la bienvenida', () => {
+    expect(sigue(null, { propuesta: 0, ultimo: 0, hoy: 1 })).toMatchObject({ mailId: 'a', desde: dia(1) })
+  })
+  it('después la saltea, y deja un día desde el último mail', () => {
+    expect(sigue(null, { propuesta: 0, ultimo: 4, hoy: 10 })).toMatchObject({ mailId: 'b', desde: dia(5) })
+    expect(sigue(null, { propuesta: 0, ultimo: 10, hoy: 10 })).toMatchObject({ mailId: 'b', desde: dia(11) })
+    expect(sigue(null, { propuesta: 0, ultimo: null, hoy: 10 })).toMatchObject({ mailId: 'b', desde: dia(10) })
+  })
+  it('al volver sigue donde quedó, sin juntar mails', () => {
+    const previo = { inicioAt: dia(0), ultimoDia: 2, ultimoEnvioAt: dia(2) }
+    const conRecibidos = (ultimo: number, hoy: number) =>
+      proximoPaso(pasos, avanceAlCambiar(pasos, previo, { propuestaAt: dia(0), ultimoMailAt: dia(ultimo), ahora: dia(hoy) }), new Set(['a', 'b']))
+    expect(conRecibidos(20, 20)).toMatchObject({ mailId: 'c', desde: dia(21) })
+    expect(conRecibidos(3, 3)).toMatchObject({ mailId: 'c', desde: dia(5) })
   })
 })
 

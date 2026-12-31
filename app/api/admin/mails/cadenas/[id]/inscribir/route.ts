@@ -4,7 +4,7 @@ import { db } from '@/db'
 import { mailCadenas } from '@/db/schema'
 import { NotFoundError } from '@/lib/errors'
 import { comoAdmin, leerCuerpo, uuid } from '@/lib/mails/api'
-import { candidatosCadena, inscribirActuales } from '@/lib/mails/inscripciones'
+import { candidatosActuales, inscribirActuales } from '@/lib/mails/inscripciones'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -12,7 +12,7 @@ type Ctx = { params: Promise<{ id: string }> }
 export const GET = (_req: Request, { params }: Ctx) => comoAdmin(async () => {
   const c = await db.query.mailCadenas.findFirst({ where: eq(mailCadenas.id, uuid((await params).id)) })
   if (!c) throw new NotFoundError('Cadena')
-  return candidatosCadena(c, null)
+  return candidatosActuales(c)
 })
 
 export const POST = (req: Request, { params }: Ctx) => comoAdmin(async () => {
