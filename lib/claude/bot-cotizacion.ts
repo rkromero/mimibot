@@ -92,12 +92,15 @@ export function armarSeccionCotizacion(
     : '- Packaging: cristal (flow pack transparente, sin impresión) o personalizado (bobina impresa con su marca). Si no lo dijo, preguntalo una vez.'
   return [
     '## Datos para cotizar',
-    'La propuesta por escrito se arma sola con tres datos. Antes de cerrar asegurate de tenerlos:',
+    'La propuesta por escrito se arma sola con cantidad, packaging y gramaje. Antes de cerrar asegurate de tener los dos primeros:',
     lineaCantidad,
-    `- Gramaje por alfajor. Opciones: ${opciones}. Si no lo menciona o le da igual, es ${gramajeDefault} g: no insistas. ` +
-      `Si pide precio en más de un gramaje (por ejemplo ${ejemploVarios}), cotizamos cada uno: le llega una propuesta por cada ` +
-      `gramaje (hasta ${MAX_GRAMAJES_POR_COTIZACION}). Solo gramajes de las opciones; si pide uno que no está, decile cuáles hay. ` +
-      'No ofrezcas varios gramajes ni varias cantidades por tu cuenta y no prometas otras opciones que no sean estas.',
+    `- Gramaje por alfajor: es ${gramajeDefault} g salvo que el cliente pida otro. NO lo preguntes, no digas que hay otros y no listes ` +
+      'opciones por tu cuenta: si no habló del tema, seguí con los demás datos y poné "Gramaje: -" en el [RESUMEN]. ' +
+      'Esta regla reemplaza cualquier otra indicación sobre gramajes.',
+    `- Solo si el cliente habla del gramaje, peso o tamaño (pregunta cuáles hay o pide uno): los que se pueden cotizar son ${opciones}. ` +
+      `Si pide uno que no está, decile cuáles hay. Si pide precio en más de un gramaje (por ejemplo ${ejemploVarios}), cotizamos ` +
+      `cada uno: le llega una propuesta por cada gramaje (hasta ${MAX_GRAMAJES_POR_COTIZACION}).`,
+    '- No ofrezcas varias cantidades por tu cuenta ni prometas otras opciones que no sean estas.',
     lineaPackaging,
     'En el bloque [RESUMEN] final incluí SIEMPRE estas tres líneas, cada una en su renglón y con este formato exacto:',
     'Cantidad: <número de alfajores> (o "Cantidad: -" si no la dijo)',

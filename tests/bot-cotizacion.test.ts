@@ -13,14 +13,21 @@ describe('armarSeccionCotizacion', () => {
   it('lista los gramajes del cotizador, el default y el formato del resumen', () => {
     const s = armarSeccionCotizacion([80, 40, 60, 60], 60)
     expect(s).toContain('## Datos para cotizar')
-    expect(s).toContain('Opciones: 40 g, 60 g, 80 g')
-    expect(s).toContain('es 60 g: no insistas')
+    expect(s).toContain('los que se pueden cotizar son 40 g, 60 g, 80 g')
+    expect(s).toContain('es 60 g salvo que el cliente pida otro')
     expect(s).toContain('Cantidad: <número de alfajores>')
     expect(s).toContain('Packaging: cristal | personalizado')
   })
 
-  it('sin recetas cargadas ofrece el default como única opción', () => {
-    expect(armarSeccionCotizacion([], 60)).toContain('Opciones: 60 g')
+  it('no pregunta ni ofrece gramajes salvo que el cliente saque el tema, aunque el prompt guardado los liste', () => {
+    const s = armarSeccionCotizacion([40, 60, 80], 60)
+    expect(s).toContain('NO lo preguntes')
+    expect(s).toContain('Esta regla reemplaza cualquier otra indicación sobre gramajes')
+    expect(s).toContain('Solo si el cliente habla del gramaje')
+  })
+
+  it('sin recetas cargadas el default es el único que se puede cotizar', () => {
+    expect(armarSeccionCotizacion([], 60)).toContain('los que se pueden cotizar son 60 g')
   })
 
   it('con volumen y packaging del formulario le dice al bot que no los repregunte y use el piso del rango', () => {

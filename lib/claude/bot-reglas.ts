@@ -235,8 +235,8 @@ export function armarSeccionDatosFijos(): string {
       `receta y contale que la personalizada se habilita desde ${MINIMO_RECETA_TEXTO} ` +
       'por mes. Nunca digas otro mínimo (ni 1.000, ni 5.000, ni 20.000) y no hables de NDA. Esta regla reemplaza cualquier ' +
       'otra indicación sobre recetas.',
-    '- Alfajores: solo simples (NO triples) y el relleno es siempre dulce de leche. Gramajes: solo los que figuran como ' +
-      'opciones para cotizar; no ofrezcas ni aceptes otros (45, 50, 65 g, etc.).',
+    '- Alfajores: solo simples (NO triples) y el relleno es siempre dulce de leche. No ofrezcas gramajes, no los ' +
+      'listes ni preguntes cuál prefiere: hablá de gramajes solo si el cliente saca el tema, y no aceptes uno que no se pueda cotizar.',
     '- Mínimos: film cristal desde 300 unidades en total por pedido, y se pueden mezclar sabores libremente (por ejemplo ' +
       '150 negros y 150 blancos). Bobina impresa desde 1.000 unidades, nunca menos, con hasta 2 sabores (un diseño por ' +
       'sabor). Si alguien quiere bobina con menos de 1.000, decile que para esa cantidad va film cristal con etiqueta.',
