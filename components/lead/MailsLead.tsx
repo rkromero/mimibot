@@ -17,8 +17,8 @@ const BAJA: Record<string, string> = {
 }
 const enlace = 'text-xs font-medium text-primary hover:underline disabled:opacity-50'
 
-/** Mails del lead: su cadena, el próximo, y cada mail que se le mandó con si lo abrió. */
-export default function MailsLead({ leadId }: { leadId: string }) {
+/** Mails del lead: su cadena, el próximo, y cada mail que se le mandó con si lo abrió. `tarjeta`: como sección de la ficha del cliente. */
+export default function MailsLead({ leadId, tarjeta }: { leadId: string; tarjeta?: boolean }) {
   const toast = useToast()
   const qc = useQueryClient()
   const [ver, setVer] = useState<string | null>(null)
@@ -52,8 +52,10 @@ export default function MailsLead({ leadId }: { leadId: string }) {
   }
 
   return (
-    <div className="mb-4">
-      <div className="px-4 py-1.5"><span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Mails</span></div>
+    <div className={tarjeta ? 'bg-card border border-border rounded-lg py-4' : 'mb-4'}>
+      {tarjeta
+        ? <h2 className="px-4 mb-3 text-sm font-semibold text-foreground">Mails</h2>
+        : <div className="px-4 py-1.5"><span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Mails</span></div>}
       <div className="px-4 space-y-2.5">
         {!data.email && <p className="text-xs text-muted-foreground">Este lead no tiene mail cargado.</p>}
         {data.baja && <p className="text-xs text-destructive">{BAJA[data.baja] ?? 'No recibe más mails.'}</p>}
