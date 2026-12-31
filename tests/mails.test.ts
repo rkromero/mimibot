@@ -7,6 +7,7 @@ import { contenidoSchema, htmlDe, mailSchema } from '@/lib/mails/contenido'
 import { motivoSalida } from '@/lib/mails/inscripciones'
 import { avanceAlCambiar, CAMBIO_ARQUETIPO, emailValido, enVentana, modoEntrada, proximoPaso } from '@/lib/mails/reglas'
 import { alFinal, armarMail, avisosHtml, personalizar, primerNombre } from '@/lib/mails/render'
+import { filtrosDe, numerosDe, pasaFiltro } from '@/lib/mails/resumen'
 import { firmaValida } from '@/lib/mails/seguimiento'
 import datos from '@/lib/mails/semilla.json'
 
@@ -186,4 +187,24 @@ it('emailValido', () => {
   expect(emailValido('a.b@c.com.ar')).toBe(true)
   expect(emailValido('a@b')).toBe(false)
   expect(emailValido('a@b.com,c@d.com')).toBe(false)
+})
+
+describe('resumen de los mails de una persona', () => {
+  const e = (estado: string, abierto = false, clic = false) => ({ estado, abiertoAt: abierto ? '2026-12-30' : null, clicAt: clic ? '2026-12-30' : null })
+  const envios = [e('entregado', true, true), e('entregado', true), e('enviado'), e('entregado'), e('entregado', false, true)]
+
+  it('cuenta los que salieron, los abiertos y los que tuvieron clic', () => {
+    expect(numerosDe([...envios, e('pendiente'), e('rebotado'), e('omitido')])).toEqual({ enviados: 5, abiertos: 3, clics: 2 })
+  })
+
+  it('un clic cuenta como abierto aunque no se haya registrado la apertura', () => {
+    expect(pasaFiltro(e('entregado', false, true), 'abiertos')).toBe(true)
+    expect(pasaFiltro(e('entregado', false, true), 'sin_abrir')).toBe(false)
+  })
+
+  it('"Por salir" y "Con problemas" solo aparecen si hay alguno', () => {
+    expect(filtrosDe(envios).map((f) => `${f.id} ${f.n}`)).toEqual(['todos 5', 'abiertos 3', 'sin_abrir 2', 'clic 2'])
+    expect(filtrosDe([...envios, e('pendiente'), e('rebotado')]).map((f) => f.id)).toContain('por_salir')
+    expect(filtrosDe([...envios, e('fallido')]).at(-1)).toMatchObject({ id: 'problema', n: 1 })
+  })
 })

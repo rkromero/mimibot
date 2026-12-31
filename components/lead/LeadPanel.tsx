@@ -16,7 +16,9 @@ import Avatar from '@/components/shared/Avatar'
 import AsignadoSelector from '@/components/shared/AsignadoSelector'
 import LeadDetails from './LeadDetails'
 import ActivityLogPanel from './ActivityLogPanel'
-import MailsLead from './MailsLead'
+import PanelMails from './mails/PanelMails'
+import Pestanas from './mails/Pestanas'
+import ResumenMails from './mails/ResumenMails'
 import ChatFeed from '@/components/chat/ChatFeed'
 import ChatComposer from '@/components/chat/ChatComposer'
 import CargarPedidoButton from '@/components/chat/CargarPedidoButton'
@@ -216,11 +218,14 @@ export default function LeadPanel({
   const [muestraModalOpen, setMuestraModalOpen] = useState(false)
   // Celular: hoja inferior con las acciones del lead (ver ResumenLeadChips)
   const [accionesOpen, setAccionesOpen] = useState(false)
+  // Pestaña "Mails" al lado de la conversación
+  const [enMails, setEnMails] = useState(false)
 
   useEffect(() => {
     setMuestraPedidoId(null)
     setMuestraModalOpen(false)
     setAccionesOpen(false)
+    setEnMails(false)
   }, [leadId])
 
   // Abrir el panel marca el lead como visto (lo hace el GET): se invalidan
@@ -291,8 +296,12 @@ export default function LeadPanel({
       // vive en la hoja "Acciones"; una línea de chips resume el estado.
       inner = (
         <div className="flex flex-col w-full h-full min-h-0">
-          {isClienteMode && clienteId && <CotizadorCliente key={clienteId} clienteId={clienteId} compacto accion={botonPedido(true, 'ml-auto min-h-[44px]')} />}
           {!isClienteMode && leadId && lead && (
+            <Pestanas leadId={leadId} primera="Conversación" enMails={enMails} onCambio={setEnMails} className="h-11 shrink-0 border-b border-border px-4" />
+          )}
+          {isClienteMode && clienteId && <CotizadorCliente key={clienteId} clienteId={clienteId} compacto accion={botonPedido(true, 'ml-auto min-h-[44px]')} />}
+          {enMails && leadId && <div className="flex-1 min-h-0"><PanelMails key={leadId} leadId={leadId} /></div>}
+          {!isClienteMode && leadId && lead && !enMails && (
             <ResumenLeadChips leadId={leadId} lead={lead} onAbrir={() => setAccionesOpen(true)} accion={botonPedido(true, 'min-h-[36px]')} />
           )}
           {muestraModalOpen && leadId && (
@@ -329,10 +338,11 @@ export default function LeadPanel({
                   mobile
                 />
                 <PropuestasList destino={{ tipo: 'lead', id: leadId }} mobile />
-                <MailsLead leadId={leadId} />
               </div>
             </BottomSheet>
           )}
+          {/* Escondido y no desmontado: si no, se pierde lo que se estaba escribiendo */}
+          <div className={cn('flex flex-1 min-h-0 flex-col', enMails && 'hidden')}>
           {effectiveConvId ? (
             <>
               <ChatFeed conversationId={effectiveConvId} />
@@ -347,6 +357,7 @@ export default function LeadPanel({
               </p>
             </div>
           )}
+          </div>
         </div>
       )
     }
@@ -697,7 +708,7 @@ export default function LeadPanel({
 
         <div className="flex-1 overflow-y-auto">
           <LeadDetails lead={{ ...lead, tags: tagList }} />
-          <MailsLead leadId={leadId!} />
+          <ResumenMails leadId={leadId!} onVer={() => setEnMails(true)} />
           <ActivityLogPanel leadId={leadId!} />
         </div>
       </div>
@@ -706,8 +717,8 @@ export default function LeadPanel({
       <div className="flex flex-1 min-w-0">
         <div className="flex flex-col flex-1 min-w-0">
           <div className="flex items-center gap-2 px-4 h-12 border-b border-border shrink-0">
-            <span className="text-sm font-medium text-foreground truncate">Conversación</span>
-            {lead.botEnabled && (
+            <Pestanas leadId={leadId!} primera="Conversación" enMails={enMails} onCambio={setEnMails} />
+            {lead.botEnabled && !enMails && (
               <span className="flex items-center gap-1 min-w-0 shrink-[99] overflow-hidden text-xs text-muted-foreground">
                 <Bot size={11} className="shrink-0" />
                 <span className="truncate">Bot activo</span>
@@ -715,10 +726,13 @@ export default function LeadPanel({
             )}
             <div className="ml-auto flex items-center gap-2 shrink-0">
               {botonPedido(false)}
-              {effectiveConvId && <BotonRespuestasRapidas abierto={rrAbierto} onClick={toggleRr} />}
+              {effectiveConvId && !enMails && <BotonRespuestasRapidas abierto={rrAbierto} onClick={toggleRr} />}
             </div>
           </div>
 
+          {enMails && <div className="flex-1 min-h-0"><PanelMails key={leadId} leadId={leadId!} /></div>}
+          {/* Escondido y no desmontado: si no, se pierde lo que se estaba escribiendo */}
+          <div className={cn('flex flex-1 min-h-0 flex-col', enMails && 'hidden')}>
           {effectiveConvId ? (
             <>
               <ChatFeed conversationId={effectiveConvId} />
@@ -731,8 +745,9 @@ export default function LeadPanel({
               </p>
             </div>
           )}
+          </div>
         </div>
-        {effectiveConvId && (
+        {effectiveConvId && !enMails && (
           <RespuestasRapidasPanel
             conversationId={effectiveConvId}
             variables={variablesRespuesta}
@@ -761,8 +776,8 @@ export default function LeadPanel({
       />
       <div className={cn(
           'relative flex ml-auto max-w-full h-full bg-background border-l border-border shadow-md transition-[width] duration-150',
-          // Más ancho con el panel de respuestas rápidas abierto, para no achicar el chat
-          rrAbierto ? 'w-[1040px]' : 'w-[780px]',
+          // Más ancho con el panel de respuestas rápidas abierto, para no achicar el chat, y con los mails
+          enMails ? 'w-[1180px]' : rrAbierto ? 'w-[1040px]' : 'w-[780px]',
         )}>
         {leadInner}
       </div>

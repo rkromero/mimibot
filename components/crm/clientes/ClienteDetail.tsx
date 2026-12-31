@@ -17,6 +17,10 @@ import ConfirmDeleteModal from '@/components/shared/ConfirmDeleteModal'
 import UnificarClienteModal from './UnificarClienteModal'
 import ClienteChatDrawer from './ClienteChatDrawer'
 import CotizadorCliente from '@/components/lead/CotizadorCliente'
+import PanelMails from '@/components/lead/mails/PanelMails'
+import Pestanas from '@/components/lead/mails/Pestanas'
+import ResumenMails from '@/components/lead/mails/ResumenMails'
+import { Modal } from '@/components/admin/mails/comun'
 import { esRolVentas } from '@/lib/authz/roles'
 import { useToast } from '@/components/shared/ToastProvider'
 
@@ -41,6 +45,7 @@ type Cliente = {
   origen: 'manual' | 'convertido_de_lead'
   tipo: TipoCliente
   estadoActividad: 'activo' | 'inactivo' | 'perdido' | null
+  leadId: string | null
   asignadoA: string | null
   asignadoNombre: string | null
   asignadoColor: string | null
@@ -125,6 +130,9 @@ export default function ClienteDetail({ id }: Props) {
   const [isOpeningInbox, setIsOpeningInbox] = useState(false)
   // Conversación de WhatsApp abierta como panel sobre la ficha (null = cerrado)
   const [chatConversationId, setChatConversationId] = useState<string | null>(null)
+  // Mails: pestaña junto a los pedidos en la compu, pantalla aparte en el celular
+  const [enMails, setEnMails] = useState(false)
+  const [mailsCelular, setMailsCelular] = useState(false)
   const [showGeoMenu, setShowGeoMenu] = useState(false)
   const [isGeoLoading, setIsGeoLoading] = useState(false)
 
@@ -747,6 +755,9 @@ export default function ClienteDetail({ id }: Props) {
     </div>
   )
 
+  // Los mails se registran en el lead del que viene el cliente
+  const leadId = cliente.leadId
+
   const territorioSection = (
     <div className="bg-card border border-border rounded-lg p-4 md:p-5">
       <div className="flex items-center justify-between">
@@ -1092,6 +1103,7 @@ export default function ClienteDetail({ id }: Props) {
           <div className="lg:col-span-2 space-y-6">
             {datosCliente}
             {cotizadorSection}
+            {leadId && <ResumenMails leadId={leadId} tarjeta onVer={() => setEnMails(true)} />}
             {territorioSection}
             <ActividadesSection
               clienteId={id}
@@ -1100,6 +1112,11 @@ export default function ClienteDetail({ id }: Props) {
             />
           </div>
           <div className="lg:col-span-3 space-y-6">
+            {leadId && <Pestanas leadId={leadId} primera="Pedidos y cuenta" enMails={enMails} onCambio={setEnMails} className="h-10 border-b border-border" />}
+            {leadId && enMails && (
+              <div className="h-[calc(100dvh-7rem)] min-h-[480px] overflow-hidden rounded-lg border border-border bg-card"><PanelMails leadId={leadId} /></div>
+            )}
+            <div className={cn('space-y-6', enMails && 'hidden')}>
             <PedidosTab clienteId={id} />
             <CuentaCorrienteTab
               clienteId={id}
@@ -1108,6 +1125,7 @@ export default function ClienteDetail({ id }: Props) {
               showPago={showRegistrarPago}
               onClosePago={() => setShowRegistrarPago(false)}
             />
+            </div>
           </div>
         </div>
 
@@ -1115,6 +1133,7 @@ export default function ClienteDetail({ id }: Props) {
         <div className="lg:hidden space-y-4">
           {datosCliente}
           {cotizadorSection}
+          {leadId && <ResumenMails leadId={leadId} tarjeta onVer={() => setMailsCelular(true)} />}
           {territorioSection}
           <ActividadesSection
             clienteId={id}
@@ -1130,6 +1149,11 @@ export default function ClienteDetail({ id }: Props) {
             onClosePago={() => setShowRegistrarPago(false)}
           />
         </div>
+        {leadId && mailsCelular && (
+          <Modal titulo="Mails" onClose={() => setMailsCelular(false)}>
+            <div className="-m-4 h-[80dvh]"><PanelMails leadId={leadId} /></div>
+          </Modal>
+        )}
       </div>
 
       {/* Mobile sticky bottom bar when editing */}
