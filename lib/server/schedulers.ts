@@ -24,6 +24,9 @@
  * 5. Reuniones de Calendly: cada 2 minutos lee las reservas y las pasa a los
  *    leads. Sin CALENDLY_API_TOKEN no hace nada.
  *
+ * 6. Mails (lib/mails): cada minuto suma leads a las cadenas y manda lo que
+ *    toca. Con el interruptor de Operación → Mails apagado no hace nada.
+ *
  * Los handles quedan en globalThis para no duplicarlos con el hot reload de dev.
  */
 import { retomarTurnosBotPendientes } from '@/lib/claude/bot-debounce'
@@ -33,12 +36,14 @@ import { procesarClientesSinRespuesta } from '@/lib/followup/sin-respuesta.engin
 import { procesarEnviosMasivosPendientes } from '@/lib/envios-masivos/procesar'
 import { calendlyConectado } from '@/lib/calendly/api'
 import { sincronizarReservas } from '@/lib/leads/reunion'
+import { procesarMails } from '@/lib/mails/motor'
 import { sincronizarPlantillas } from '@/lib/whatsapp/templates-sync'
 
 const INTERVALO_FOLLOWUP_MS = 5 * 60 * 1000
 const INTERVALO_BOT_MS = 30 * 1000
 const INTERVALO_ENVIOS_MS = 60 * 1000
 const INTERVALO_PLANTILLAS_MS = 30 * 60 * 1000
+const INTERVALO_MAILS_MS = 60 * 1000
 const INTERVALO_REUNIONES_MS = 2 * 60 * 1000
 
 declare global {
@@ -52,6 +57,8 @@ declare global {
   var __plantillasScheduler: NodeJS.Timeout | undefined
   // eslint-disable-next-line no-var
   var __reunionesScheduler: NodeJS.Timeout | undefined
+  // eslint-disable-next-line no-var
+  var __mailsScheduler: NodeJS.Timeout | undefined
 }
 
 export function registrarSchedulers(): void {
@@ -105,6 +112,19 @@ export function registrarSchedulers(): void {
     }
     setTimeout(() => void tickReuniones(), 15_000)
     globalThis.__reunionesScheduler = setInterval(() => void tickReuniones(), INTERVALO_REUNIONES_MS)
+  }
+
+  if (!globalThis.__mailsScheduler) {
+    const tickMails = async () => {
+      try {
+        const r = await procesarMails()
+        if (r.enviados > 0) console.log(`[mails] enviados: ${r.enviados}`)
+      } catch (err) {
+        console.error('[mails] scheduler error:', err)
+      }
+    }
+    setTimeout(() => void tickMails(), 60_000)
+    globalThis.__mailsScheduler = setInterval(() => void tickMails(), INTERVALO_MAILS_MS)
   }
 
   if (process.env['FOLLOWUP_SCHEDULER'] === 'off') return

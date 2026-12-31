@@ -10,6 +10,8 @@ const PUBLIC_PREFIXES = [
   '/api/leads/intake',
   '/api/whatsapp/webhook',
   '/api/webhooks/mercadopago',
+  // Lo que abre quien recibe un mail: imágenes, enlaces, baja y avisos de Resend
+  '/api/mails/',
   '/api/health',
 ]
 

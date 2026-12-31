@@ -6,7 +6,7 @@ import {
   LayoutGrid, Inbox, Settings, LogOut, Users, Package, ShoppingCart,
   Building2, BarChart3, Target, Map, TrendingDown, Boxes, Layers, Search, Truck,
   ClipboardList, History, ListChecks, Navigation, Wallet, Store,
-  TrendingUp, Banknote, Calculator, Gauge, Megaphone, CalendarDays,
+  TrendingUp, Banknote, Calculator, Gauge, Megaphone, CalendarDays, Mail,
 } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 import { cn } from '@/lib/utils'
@@ -53,6 +53,7 @@ const RAW_GROUPS: Array<{ label: string; items: NavItem[] }> = [
       { href: '/inbox', label: 'Inbox', icon: Inbox, roles: ALL_ROLES },
       { href: '/admin/reuniones', label: 'Reuniones', icon: CalendarDays, roles: ['admin'] },
       { href: '/crm/pedidos', label: 'Pedidos', icon: ShoppingCart, roles: ALL_ROLES },
+      { href: '/admin/mails', label: 'Mails', icon: Mail, roles: ['admin'] },
       { href: '/admin/envios-masivos', label: 'Envíos masivos', icon: Megaphone, roles: ['admin'] },
       { href: '/admin/reparto', label: 'Reparto en curso', icon: Navigation, roles: ['admin', 'gerente'] },
       { href: '/admin/entregas', label: 'Pedidos entregados', icon: Truck, roles: ['admin', 'gerente'] },

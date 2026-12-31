@@ -1191,3 +1191,142 @@ export const enviosMasivosDestinatarios = pgTable('envios_masivos_destinatarios'
   index('envios_dest_envio_idx').on(t.envioId, t.estado),
   index('envios_dest_lead_idx').on(t.leadId, t.enviadoAt),
 ])
+
+// ─── Mails: plantillas, cadenas, campañas y registro de envíos (lib/mails) ───
+
+export const mails = pgTable('mails', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  /** Identifica a los que vienen cargados de fábrica (m1, x7…); null en los creados desde el CRM */
+  clave: text('clave').unique(),
+  nombre: text('nombre').notNull(),
+  asunto: text('asunto').notNull(),
+  previo: text('previo').notNull().default(''),
+  /** ContenidoMail de lib/mails/contenido.ts */
+  contenido: jsonb('contenido').notNull(),
+  createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  archivadoAt: timestamp('archivado_at', { mode: 'date', withTimezone: true }),
+})
+
+export const mailCadenas = pgTable('mail_cadenas', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  clave: text('clave').unique(),
+  nombre: text('nombre').notNull(),
+  /** 'propuesta' = arranca al salir la propuesta · 'compra' = arranca al ganarse el lead */
+  disparador: text('disparador').notNull(),
+  /** Códigos de lib/leads/arquetipo.ts; vacío = cualquiera */
+  arquetipos: jsonb('arquetipos').$type<string[]>().notNull().default([]),
+  activa: boolean('activa').notNull().default(false),
+  /** Solo entran solos los leads con el disparador posterior a esta fecha */
+  activadaAt: timestamp('activada_at', { mode: 'date', withTimezone: true }),
+  orden: integer('orden').notNull().default(0),
+  createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  archivadaAt: timestamp('archivada_at', { mode: 'date', withTimezone: true }),
+})
+
+export const mailPasos = pgTable('mail_pasos', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  cadenaId: uuid('cadena_id').notNull().references(() => mailCadenas.id, { onDelete: 'cascade' }),
+  mailId: uuid('mail_id').notNull().references(() => mails.id),
+  /** Días desde que el lead entró a la cadena */
+  dia: integer('dia').notNull(),
+}, (t) => [
+  uniqueIndex('mail_pasos_cadena_mail_idx').on(t.cadenaId, t.mailId),
+])
+
+export const mailInscripciones = pgTable('mail_inscripciones', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  cadenaId: uuid('cadena_id').notNull().references(() => mailCadenas.id),
+  leadId: uuid('lead_id').notNull().references(() => leads.id, { onDelete: 'cascade' }),
+  /** activa | pausada | terminada | detenida */
+  estado: text('estado').notNull().default('activa'),
+  motivo: text('motivo'),
+  /** La puso una persona: no se saca aunque el arquetipo sea de otra cadena */
+  manual: boolean('manual').notNull().default(false),
+  inicioAt: timestamp('inicio_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  /** Día del último paso que salió y cuándo salió: de ahí se cuenta el próximo */
+  ultimoDia: integer('ultimo_dia'),
+  ultimoEnvioAt: timestamp('ultimo_envio_at', { mode: 'date', withTimezone: true }),
+  createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('mail_insc_cadena_lead_idx').on(t.cadenaId, t.leadId),
+  // Un lead recibe una sola cadena a la vez
+  uniqueIndex('mail_insc_lead_vigente_idx').on(t.leadId).where(sql`${t.estado} IN ('activa','pausada')`),
+])
+
+export const mailCampanas = pgTable('mail_campanas', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  nombre: text('nombre').notNull(),
+  mailId: uuid('mail_id').notNull().references(() => mails.id),
+  filtros: jsonb('filtros').notNull().default({}),
+  programadaAt: timestamp('programada_at', { mode: 'date', withTimezone: true }).notNull(),
+  canceladaAt: timestamp('cancelada_at', { mode: 'date', withTimezone: true }),
+  creadoPor: uuid('creado_por').notNull().references(() => users.id),
+  createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+})
+
+/** Un mail a un lead: la cola de salida y el registro de lo que pasó con él. */
+export const mailEnvios = pgTable('mail_envios', {
+  /** También es la clave de los enlaces de seguimiento y de baja */
+  id: uuid('id').defaultRandom().primaryKey(),
+  leadId: uuid('lead_id').notNull().references(() => leads.id, { onDelete: 'cascade' }),
+  mailId: uuid('mail_id').notNull().references(() => mails.id),
+  /** De dónde salió: cadena, campaña o (si ambos son null) a mano desde la ficha */
+  inscripcionId: uuid('inscripcion_id').references(() => mailInscripciones.id, { onDelete: 'set null' }),
+  cadenaId: uuid('cadena_id').references(() => mailCadenas.id),
+  campanaId: uuid('campana_id').references(() => mailCampanas.id),
+  dia: integer('dia'),
+  email: text('email').notNull(),
+  asunto: text('asunto').notNull(),
+  /** Copia exacta de lo enviado (sin el pixel) */
+  html: text('html'),
+  enlaces: jsonb('enlaces').$type<string[]>().notNull().default([]),
+  /** pendiente | enviado | entregado | rebotado | spam | fallido | omitido | cancelado */
+  estado: text('estado').notNull().default('pendiente'),
+  motivo: text('motivo'),
+  intentos: integer('intentos').notNull().default(0),
+  programadoAt: timestamp('programado_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  resendId: text('resend_id'),
+  enviadoAt: timestamp('enviado_at', { mode: 'date', withTimezone: true }),
+  entregadoAt: timestamp('entregado_at', { mode: 'date', withTimezone: true }),
+  abiertoAt: timestamp('abierto_at', { mode: 'date', withTimezone: true }),
+  aperturas: integer('aperturas').notNull().default(0),
+  clicAt: timestamp('clic_at', { mode: 'date', withTimezone: true }),
+  clics: integer('clics').notNull().default(0),
+  creadoPor: uuid('creado_por').references(() => users.id),
+  createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('mail_envios_insc_mail_idx').on(t.inscripcionId, t.mailId).where(sql`${t.inscripcionId} IS NOT NULL`),
+  uniqueIndex('mail_envios_campana_lead_idx').on(t.campanaId, t.leadId).where(sql`${t.campanaId} IS NOT NULL`),
+  uniqueIndex('mail_envios_resend_idx').on(t.resendId),
+  index('mail_envios_lead_idx').on(t.leadId, t.createdAt),
+  index('mail_envios_cola_idx').on(t.estado, t.programadoAt),
+  index('mail_envios_enviado_idx').on(t.enviadoAt),
+])
+
+/** Direcciones a las que no se les escribe más. */
+export const mailBajas = pgTable('mail_bajas', {
+  /** En minúsculas */
+  email: text('email').primaryKey(),
+  /** baja | rebote | spam */
+  motivo: text('motivo').notNull(),
+  createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+})
+
+export const mailConfig = pgTable('mail_config', {
+  id: integer('id').primaryKey().default(1),
+  /** Interruptor general: apagado no sale ningún mail */
+  activo: boolean('activo').notNull().default(false),
+  remitenteNombre: text('remitente_nombre').notNull().default('Rodolfo Romero de ALIPRO'),
+  remitenteEmail: text('remitente_email').notNull().default(''),
+  responderA: text('responder_a').notNull().default(''),
+  topeDiario: integer('tope_diario').notNull().default(90),
+  horaDesde: integer('hora_desde').notNull().default(9),
+  horaHasta: integer('hora_hasta').notNull().default(20),
+  finDeSemana: boolean('fin_de_semana').notNull().default(true),
+  /** Problema de la cuenta de envío (clave, dominio, cupo); se borra al volver a salir uno */
+  ultimoError: text('ultimo_error'),
+  updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+})

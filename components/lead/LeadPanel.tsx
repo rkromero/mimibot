@@ -16,6 +16,7 @@ import Avatar from '@/components/shared/Avatar'
 import AsignadoSelector from '@/components/shared/AsignadoSelector'
 import LeadDetails from './LeadDetails'
 import ActivityLogPanel from './ActivityLogPanel'
+import MailsLead from './MailsLead'
 import ChatFeed from '@/components/chat/ChatFeed'
 import ChatComposer from '@/components/chat/ChatComposer'
 import CargarPedidoButton from '@/components/chat/CargarPedidoButton'
@@ -328,6 +329,7 @@ export default function LeadPanel({
                   mobile
                 />
                 <PropuestasList destino={{ tipo: 'lead', id: leadId }} mobile />
+                <MailsLead leadId={leadId} />
               </div>
             </BottomSheet>
           )}
@@ -695,6 +697,7 @@ export default function LeadPanel({
 
         <div className="flex-1 overflow-y-auto">
           <LeadDetails lead={{ ...lead, tags: tagList }} />
+          <MailsLead leadId={leadId!} />
           <ActivityLogPanel leadId={leadId!} />
         </div>
       </div>
