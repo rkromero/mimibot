@@ -6,7 +6,7 @@ import { estadoMasAvanzado } from '@/lib/whatsapp/estado-mensaje'
 import { manejarRespuestaDelContacto } from '@/lib/followup/engine'
 import { ultimos10 } from '@/lib/whatsapp/phone'
 import { getWaSecrets } from '@/lib/whatsapp/client'
-import { origenWhatsapp, tagCanal } from '@/lib/leads/canal'
+import { origenWhatsapp, separarRefWeb, tagCanal, TAG_BOTON_WEB } from '@/lib/leads/canal'
 import { agregarTagALead } from '@/lib/leads/tags'
 import { waWebhookSchema, type WaWebhookPayload, type WaMessage } from '@/lib/validations/webhook'
 import { db } from '@/db'
@@ -165,6 +165,9 @@ async function handleInboundMessage(params: {
     return
   }
 
+  // El botón de WhatsApp de la web agrega una referencia: se lee y no se guarda en el texto
+  const { texto: body, ref: refWeb } = separarRefWeb(msg.type === 'text' ? (msg.text?.body ?? null) : null)
+
   // Flujo lead (teléfono desconocido o sin cliente)
   // Buscar o crear contacto
   let contact = await db.query.contacts.findFirst({ where: eq(contacts.phone, contactPhone) })
@@ -240,7 +243,7 @@ async function handleInboundMessage(params: {
       ? `Volvió a escribir por WhatsApp ${diasDesdeCierre} día(s) después de cerrarse el lead anterior. La conversación conserva el historial previo.`
       : null
 
-    const origen = origenWhatsapp(msg.referral, convPrevia?.customFields)
+    const origen = origenWhatsapp(msg.referral, convPrevia?.customFields, refWeb)
     const [newLead] = await db
       .insert(leads)
       .values({
@@ -261,6 +264,7 @@ async function handleInboundMessage(params: {
 
     const etiquetaCanal = tagCanal(origen)
     if (etiquetaCanal) await agregarTagALead(newLead!.id, etiquetaCanal)
+    if (origen['entrada']) await agregarTagALead(newLead!.id, TAG_BOTON_WEB)
 
     if (convPrevia) {
       await db
@@ -293,7 +297,6 @@ async function handleInboundMessage(params: {
   }
 
   const contentType = msgContentType(msg.type)
-  const body = msg.type === 'text' ? (msg.text?.body ?? null) : null
   const sentAt = new Date(parseInt(msg.timestamp) * 1000)
 
   const [savedMsg] = await db
@@ -418,7 +421,7 @@ async function handleInboundFromCliente(params: {
   )
 
   const contentType = msgContentType(msg.type)
-  const body = msg.type === 'text' ? (msg.text?.body ?? null) : null
+  const { texto: body } = separarRefWeb(msg.type === 'text' ? (msg.text?.body ?? null) : null)
   const sentAt = new Date(parseInt(msg.timestamp) * 1000)
 
   const [savedMsg] = await db

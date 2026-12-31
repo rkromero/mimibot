@@ -80,6 +80,7 @@ export default function LeadDetails({ lead }: Props) {
         />
         <Row label="Fuente" value={sourceLabel(lead.source)} />
         {campo('canal_origen') && <Row label="Llegó desde" value={campo('canal_origen')!} />}
+        {campo('entrada') && <Row label="Entró por" value={campo('entrada')!} />}
         {campo('utm_campaign') && <Row label="Campaña" value={campo('utm_campaign')!} />}
         {(campo('utm_content') ?? campo('anuncio_titulo')) && (
           <Row label="Anuncio" value={(campo('utm_content') ?? campo('anuncio_titulo'))!} />

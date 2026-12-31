@@ -18,6 +18,7 @@ const TAG_COLORS: Record<string, string> = {
   'canal-google-ads': '#ea8600',
   'canal-buscador': '#188038',
   'canal-whatsapp': '#0f766e',
+  'boton-whatsapp-web': '#0f766e',
   'canal-calendly': '#006bff',
   'pide-reunion': '#7c3aed',
   'nuevo-pedido': '#16a34a',
