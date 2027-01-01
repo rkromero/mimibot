@@ -8,6 +8,7 @@ import { cn, formatPhone } from '@/lib/utils'
 import { formatFechaInstanteAR } from '@/lib/dates'
 import { claveMuestrasPopupVisto, type MuestraPendienteAviso } from '@/lib/leads/muestra-aviso'
 import { useToast } from '@/components/shared/ToastProvider'
+import { useTurnoPopup } from '@/lib/ui/turno-popup'
 import LeadPanel from '@/components/lead/LeadPanel'
 import type { Session } from 'next-auth'
 
@@ -111,7 +112,9 @@ export default function MuestrasSinAvisarPopup({ user }: { user: Session['user']
 
   const items = data ?? []
   // Mientras hay un lead abierto el popup se oculta: el panel del lead va debajo del z-50
-  const mostrar = habilitado && !visto && items.length > 0 && !leadAbierto
+  const hayAviso = habilitado && !visto && items.length > 0
+  const esSuTurno = useTurnoPopup('muestras', 2, hayAviso || !!leadAbierto)
+  const mostrar = hayAviso && esSuTurno && !leadAbierto
 
   return (
     <>

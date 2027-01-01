@@ -19,6 +19,7 @@ import { useQuery, useMutation, useQueryClient, type InfiniteData } from '@tanst
 import KanbanColumn, { type ColumnPage } from './KanbanColumn'
 import LeadCard from './LeadCard'
 import LeadList from './LeadList'
+import { paramsDeFiltros, useLeadsCerrados } from './useLeadsCerrados'
 import AsignarLeadsBar from './AsignarLeadsBar'
 import PipelineFilters from './PipelineFilters'
 import CreateLeadModal from './CreateLeadModal'
@@ -103,16 +104,7 @@ export default function KanbanBoard({ stages, user }: Props) {
   const leadsListQuery = useQuery({
     queryKey: ['leads-list', filters],
     queryFn: async () => {
-      const params = new URLSearchParams()
-      if (filters.agentId) params.set('agentId', filters.agentId)
-      if (filters.tagId) params.set('tagId', filters.tagId)
-      if (filters.source) params.set('source', filters.source)
-      if (filters.search) params.set('search', filters.search)
-      if (filters.recordatorio) params.set('recordatorio', filters.recordatorio)
-      if (filters.muestra) params.set('muestra', filters.muestra)
-      if (filters.canal) params.set('canal', filters.canal)
-      if (filters.arquetipo) params.set('arquetipo', filters.arquetipo)
-      const res = await fetch(`/api/leads?${params.toString()}`)
+      const res = await fetch(`/api/leads?${paramsDeFiltros(filters).toString()}`)
       if (!res.ok) throw new Error('Error al cargar leads')
       const json = await res.json() as { data: LeadWithContact[] }
       return json.data
@@ -121,6 +113,8 @@ export default function KanbanBoard({ stages, user }: Props) {
     refetchOnWindowFocus: false,
     staleTime: 30_000,
   })
+
+  const cerrados = useLeadsCerrados(stages, listStageId, filters, view === 'list')
 
   const moveMutation = useMutation({
     mutationFn: async ({ leadId, stageId, motivoPerdida, motivoPerdidaDetalle }: {
@@ -314,11 +308,13 @@ export default function KanbanBoard({ stages, user }: Props) {
             <ChipFilter
               compactDesktop
               options={[
-                { key: 'all', label: 'Todos', count: leadsListQuery.data?.length ?? 0 },
+                { key: 'all', label: 'Abiertos', count: leadsListQuery.data?.length ?? 0 },
                 ...stages.map((s) => ({
                   key: s.id,
                   label: s.name,
-                  count: leadsListQuery.data?.filter((l) => l.stageId === s.id).length ?? 0,
+                  count: s.isTerminal
+                    ? cerrados.total(s.id)
+                    : leadsListQuery.data?.filter((l) => l.stageId === s.id).length ?? 0,
                 })),
               ]}
               value={listStageId}
@@ -326,13 +322,17 @@ export default function KanbanBoard({ stages, user }: Props) {
             />
           </div>
           <LeadList
-            leads={(leadsListQuery.data ?? []).filter(
-              (l) => listStageId === 'all' || l.stageId === listStageId,
-            )}
+            leads={cerrados.etapa
+              ? cerrados.leads
+              : (leadsListQuery.data ?? []).filter((l) => listStageId === 'all' || l.stageId === listStageId)}
             stages={stages}
-            loading={leadsListQuery.isLoading}
+            loading={cerrados.etapa ? cerrados.cargando : leadsListQuery.isLoading}
             onLeadClick={setSelectedLeadId}
-            seleccion={canAsignarMasivo
+            cierre={cerrados.etapa ? (cerrados.etapa.isWon ? 'ganado' : 'perdido') : undefined}
+            verMas={cerrados.etapa && cerrados.hayMas
+              ? { texto: `Mostrando ${cerrados.leads.length} de ${cerrados.total(listStageId)}`, cargando: cerrados.cargandoMas, onClick: cerrados.cargarMas }
+              : undefined}
+            seleccion={canAsignarMasivo && !cerrados.etapa
               ? { ids: seleccionados, onToggle: toggleSeleccion, onToggleTodos: toggleTodos }
               : undefined}
           />

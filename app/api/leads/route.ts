@@ -3,10 +3,11 @@ import { auth } from '@/lib/auth'
 import { toWhatsappE164 } from '@/lib/whatsapp/phone'
 import { db } from '@/db'
 import { leads, contacts, pipelineStages, users, conversations, leadTags, tags, messages, activityLog } from '@/db/schema'
-import { eq, and, ilike, inArray, desc, sql, lt, lte, or, isNull, isNotNull } from 'drizzle-orm'
+import { eq, and, inArray, desc, sql, lt, lte, or, isNull, isNotNull } from 'drizzle-orm'
 import { createLeadSchema, leadFiltersSchema } from '@/lib/validations/lead'
 import { toApiError } from '@/lib/errors'
 import { todayStrAR } from '@/lib/dates'
+import { condicionBusquedaLead } from '@/lib/clientes/busqueda'
 import { esRolVentas } from '@/lib/authz/roles'
 import { asegurarConversacionLead } from '@/lib/inbox/conversacion-lead'
 import { enviarAperturaLead, type ResultadoApertura } from '@/lib/leads/apertura'
@@ -79,7 +80,7 @@ export async function GET(req: NextRequest) {
       if (agentId && ctx.agentesVisibles.includes(agentId)) effectiveAgentId = agentId
     }
 
-    const baseConditions = [eq(leads.isOpen, true), isNull(leads.deletedAt)]
+    const baseConditions = [isNull(leads.deletedAt)]
     if (gerenteAgenteIds !== undefined) {
       if (gerenteAgenteIds.length === 0) {
         return stageId
@@ -110,6 +111,9 @@ export async function GET(req: NextRequest) {
       baseConditions.push(isNotNull(leads.muestraEntregadaAt), isNull(leads.muestraAvisadaAt))
     }
 
+    const porTexto = search ? condicionBusquedaLead(search) : undefined
+    if (porTexto) baseConditions.push(porTexto)
+
     // ── Per-column cursor pagination (when stageId is provided) ───────────────
     if (stageId) {
       const rawLimit = sp.get('limit')
@@ -117,7 +121,19 @@ export async function GET(req: NextRequest) {
       const rawCursor = sp.get('cursor') ?? null
       const conditions = [...baseConditions, eq(leads.stageId, stageId)]
 
-      if (search) conditions.push(or(ilike(contacts.name, `%${search}%`), ilike(leads.empresa, `%${search}%`))!)
+      // Ganado y Perdido muestran los cerrados, del cierre más nuevo al más viejo.
+      // Los cerrados antes de existir won_at / perdido_at usan updated_at.
+      const etapa = await db.query.pipelineStages.findFirst({
+        where: eq(pipelineStages.id, stageId),
+        columns: { isTerminal: true, isWon: true },
+      })
+      if (!etapa?.isTerminal) conditions.push(eq(leads.isOpen, true))
+      const fechaOrden = (
+        etapa?.isTerminal
+          ? sql`date_trunc('milliseconds', coalesce(${etapa.isWon ? leads.wonAt : leads.perdidoAt}, ${leads.updatedAt}))`
+          : sql`${leads.updatedAt}`
+      ).mapWith(leads.updatedAt)
+
       if (tagId) {
         conditions.push(
           sql`EXISTS (SELECT 1 FROM ${leadTags} WHERE ${leadTags.leadId} = ${leads.id} AND ${leadTags.tagId} = ${tagId})`,
@@ -138,19 +154,17 @@ export async function GET(req: NextRequest) {
       if (rawCursor) {
         const cursor = decodeCursor(rawCursor)
         if (cursor) {
-          const cursorDate = new Date(cursor.updatedAt)
-          const tiebreaker = and(
-            eq(leads.updatedAt, cursorDate),
-            sql`${leads.id} < ${cursor.id}::uuid`,
+          const cursorFecha = new Date(cursor.updatedAt).toISOString()
+          conditionsWithCursor.push(
+            sql`(${fechaOrden} < ${cursorFecha} OR (${fechaOrden} = ${cursorFecha} AND ${leads.id} < ${cursor.id}::uuid))`,
           )
-          const cursorSql = or(lt(leads.updatedAt, cursorDate), tiebreaker)
-          if (cursorSql) conditionsWithCursor.push(cursorSql)
         }
       }
 
       const rows = await db
         .select({
           lead: leads,
+          fechaOrden,
           contact: contacts,
           stage: pipelineStages,
           assignedUser: {
@@ -181,14 +195,14 @@ export async function GET(req: NextRequest) {
           )`,
         )
         .where(and(...conditionsWithCursor))
-        .orderBy(desc(leads.updatedAt), sql`${leads.id} DESC`)
+        .orderBy(desc(fechaOrden), sql`${leads.id} DESC`)
         .limit(colLimit + 1)
 
       const hasMore = rows.length > colLimit
       const page = rows.slice(0, colLimit)
       const lastRow = page[page.length - 1]
       const nextCursor = hasMore && lastRow
-        ? encodeCursor(lastRow.lead.updatedAt, lastRow.lead.id)
+        ? encodeCursor(lastRow.fechaOrden, lastRow.lead.id)
         : null
 
       // Load tags for these leads
@@ -208,6 +222,7 @@ export async function GET(req: NextRequest) {
 
       const data = page.map((r) => ({
         ...r.lead,
+        cierreAt: etapa?.isTerminal ? r.fechaOrden : null,
         contact: r.contact,
         stage: r.stage,
         assignedUser: r.assignedUser,
@@ -226,10 +241,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ data, hasMore, total, nextCursor })
     }
 
-    // ── Board / list view: return all matching leads (existing behavior) ───────
-    const conditions = [...baseConditions]
-    if (source) conditions.push(eq(leads.source, source))
-    if (stageId) conditions.push(eq(leads.stageId, stageId))
+    // ── Board / list view: return all matching open leads ───────
+    const conditions = [...baseConditions, eq(leads.isOpen, true)]
 
     const query = db
       .select({
@@ -262,10 +275,6 @@ export async function GET(req: NextRequest) {
       )
       .where(and(...conditions))
       .orderBy(desc(leads.updatedAt))
-
-    if (search) {
-      conditions.push(or(ilike(contacts.name, `%${search}%`), ilike(leads.empresa, `%${search}%`))!)
-    }
 
     const rows = await query
 

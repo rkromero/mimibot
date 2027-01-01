@@ -7,6 +7,7 @@ import { CalendarClock, PhoneCall, X } from 'lucide-react'
 import { cn, formatPhone } from '@/lib/utils'
 import { todayStrAR, formatFechaAR } from '@/lib/dates'
 import { clavePopupVisto, type RecordatorioHoy } from '@/lib/leads/recordatorio'
+import { useTurnoPopup } from '@/lib/ui/turno-popup'
 import LeadPanel from '@/components/lead/LeadPanel'
 import type { Session } from 'next-auth'
 
@@ -60,7 +61,9 @@ export default function RecordatoriosHoyPopup({ user }: { user: Session['user'] 
 
   const items = data ?? []
   // Mientras hay un lead abierto el popup se oculta: el panel del lead va debajo del z-50
-  const mostrar = habilitado && !visto && items.length > 0 && !leadAbierto
+  const hayAviso = habilitado && !visto && items.length > 0
+  const esSuTurno = useTurnoPopup('llamadas', 1, hayAviso || !!leadAbierto)
+  const mostrar = hayAviso && esSuTurno && !leadAbierto
 
   return (
     <>

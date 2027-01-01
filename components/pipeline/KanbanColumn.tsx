@@ -8,6 +8,7 @@ import ColumnaCerradaStat from './ColumnaCerradaStat'
 import type { PipelineStage, LeadWithContact } from '@/types/db'
 import type { LeadFilters } from '@/lib/validations/lead'
 import { cn } from '@/lib/utils'
+import { paramsDeFiltros } from './useLeadsCerrados'
 
 export type ColumnPage = {
   data: LeadWithContact[]
@@ -34,16 +35,10 @@ export default function KanbanColumn({ stage, filters, onLeadClick, isTargetColu
   const query = useInfiniteQuery<ColumnPage>({
     queryKey: ['leads-col', stage.id, filtersKey],
     queryFn: async ({ pageParam }) => {
-      const params = new URLSearchParams()
+      const params = paramsDeFiltros(filters)
       params.set('stageId', stage.id)
-      params.set('limit', '20')
-      if (filters.agentId) params.set('agentId', filters.agentId)
-      if (filters.source) params.set('source', filters.source)
-      if (filters.search) params.set('search', filters.search)
-      if (filters.recordatorio) params.set('recordatorio', filters.recordatorio)
-      if (filters.muestra) params.set('muestra', filters.muestra)
-      if (filters.canal) params.set('canal', filters.canal)
-      if (filters.arquetipo) params.set('arquetipo', filters.arquetipo)
+      // Las cerradas no muestran tarjetas: alcanza con el total
+      params.set('limit', stage.isTerminal ? '1' : '20')
       if (typeof pageParam === 'string') params.set('cursor', pageParam)
       const res = await fetch(`/api/leads?${params.toString()}`)
       if (!res.ok) throw new Error('Error al cargar leads')
@@ -108,7 +103,7 @@ export default function KanbanColumn({ stage, filters, onLeadClick, isTargetColu
       </div>
 
       {/* Footer: load more */}
-      {query.hasNextPage && (
+      {query.hasNextPage && !stage.isTerminal && (
         <div className="px-3 py-2 border-t border-border shrink-0">
           <button
             onClick={() => void query.fetchNextPage()}

@@ -11,6 +11,7 @@ import BottomNav from '@/components/shared/BottomNav'
 import GlobalSearch from '@/components/shared/GlobalSearch'
 import RecordatoriosHoyPopup from '@/components/shared/RecordatoriosHoyPopup'
 import MuestrasSinAvisarPopup from '@/components/shared/MuestrasSinAvisarPopup'
+import RecompraPopup from '@/components/shared/RecompraPopup'
 import { useReunionesHoy } from '@/lib/calendly/use-reuniones-hoy'
 import NotificacionesBell from '@/components/notificaciones/NotificacionesBell'
 import NotificacionesProvider from '@/components/notificaciones/NotificacionesProvider'
@@ -300,6 +301,8 @@ export default function AppShell({ user, children }: Props) {
       <RecordatoriosHoyPopup user={user} />
       {/* "Salió una muestra, avisale al cliente": toast en tiempo real + lista de pendientes */}
       <MuestrasSinAvisarPopup user={user} />
+      {/* "A este cliente le toca volver a pedir": una vez por día, al vendedor asignado */}
+      <RecompraPopup user={user} />
       {/* Mensajes nuevos del inbox: tarjeta + sonido + título de la pestaña + click en push */}
       <NotificacionesProvider user={user} />
       {newPedidoOpen && <CreatePedidoModal onClose={() => setNewPedidoOpen(false)} />}

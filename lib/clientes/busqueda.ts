@@ -60,6 +60,15 @@ export function condicionBusquedaCliente(texto: string): SQL | undefined {
   )
 }
 
+/** Condición sobre `leads` con `contacts` unido; undefined si no hay nada que buscar. */
+export function condicionBusquedaLead(texto: string): SQL | undefined {
+  return coincide(
+    texto,
+    [sql`${contacts.name}`, sql`${leads.empresa}`, sql`${contacts.email}`, sql`${contacts.phone}`, sql`${leads.cuit}`],
+    [sql`${contacts.phone}`, sql`${leads.cuit}`],
+  )
+}
+
 export type LeadEncontrado = {
   id: string
   contactId: string
@@ -70,11 +79,7 @@ export type LeadEncontrado = {
 
 /** Leads del pipeline que coinciden y todavía no tienen ficha de cliente. */
 export async function buscarLeadsSinCliente(ctx: SessionContext, texto: string, limite: number): Promise<LeadEncontrado[]> {
-  const condicion = coincide(
-    texto,
-    [sql`${contacts.name}`, sql`${leads.empresa}`, sql`${contacts.email}`, sql`${contacts.phone}`, sql`${leads.cuit}`],
-    [sql`${contacts.phone}`, sql`${leads.cuit}`],
-  )
+  const condicion = condicionBusquedaLead(texto)
   if (!condicion) return []
 
   // Mismo alcance que el pipeline

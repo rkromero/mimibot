@@ -523,6 +523,8 @@ export const clientes = pgTable('clientes', {
   lng: doublePrecision('lng'),
   geocodedAt: timestamp('geocoded_at', { mode: 'date' }),
   geocodeStatus: text('geocode_status'),
+  /** El aviso "le toca volver a pedir" no aparece hasta este día (ver lib/clientes/recompra.ts) */
+  recompraPospuestaHasta: date('recompra_pospuesta_hasta'),
   createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
   deletedAt: timestamp('deleted_at', { mode: 'date' }),

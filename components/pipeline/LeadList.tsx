@@ -4,6 +4,8 @@ import { format, formatDistanceToNow } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { cn } from '@/lib/utils'
 import type { LeadWithContact, PipelineStage } from '@/types/db'
+import { formatFechaInstanteAR } from '@/lib/dates'
+import { labelMotivoPerdida } from '@/lib/leads/motivos-perdida'
 import { nombreLead } from '@/lib/clientes/nombre'
 import ArquetipoBadge from '@/components/shared/ArquetipoBadge'
 import AsignadoChip from '@/components/shared/AsignadoChip'
@@ -13,6 +15,9 @@ type Props = {
   stages: PipelineStage[]
   loading: boolean
   onLeadClick: (id: string) => void
+  /** Lista de cerrados: muestra cuándo se cerró y, en los perdidos, por qué */
+  cierre?: 'ganado' | 'perdido'
+  verMas?: { texto: string; cargando: boolean; onClick: () => void }
   /** Selección múltiple (solo admin): si viene, aparecen las casillas */
   seleccion?: {
     ids: Set<string>
@@ -38,7 +43,14 @@ function relativeContact(date: Date | null | undefined): string {
   return formatDistanceToNow(date, { addSuffix: true, locale: es })
 }
 
-export default function LeadList({ leads, stages, loading, onLeadClick, seleccion }: Props) {
+function motivoDe(lead: LeadWithContact): string {
+  const motivo = labelMotivoPerdida(lead.motivoPerdida)
+  return lead.motivoPerdidaDetalle ? `${motivo}: ${lead.motivoPerdidaDetalle}` : motivo
+}
+
+const fechaCierre = (lead: LeadWithContact) => (lead.cierreAt ? formatFechaInstanteAR(lead.cierreAt, true) : '—')
+
+export default function LeadList({ leads, stages, loading, onLeadClick, cierre, verMas, seleccion }: Props) {
   if (loading) {
     return (
       <div className="flex-1 p-4 space-y-2">
@@ -52,7 +64,7 @@ export default function LeadList({ leads, stages, loading, onLeadClick, seleccio
   if (leads.length === 0) {
     return (
       <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground py-12">
-        No hay leads en esta etapa
+        No hay leads para mostrar
       </div>
     )
   }
@@ -127,7 +139,10 @@ export default function LeadList({ leads, stages, loading, onLeadClick, seleccio
                     {nombreLead(lead.contact.name, lead.empresa).secundario}
                   </p>
                 )}
-                <p className="text-xs text-muted-foreground mt-0.5">{stage?.name ?? '—'}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {cierre ? `${cierre === 'ganado' ? 'Ganado' : 'Perdido'} el ${fechaCierre(lead)}` : stage?.name ?? '—'}
+                </p>
+                {cierre === 'perdido' && <p className="text-xs text-foreground mt-0.5 line-clamp-2">{motivoDe(lead)}</p>}
                 <ArquetipoBadge campos={lead.customFields} className="mt-1" />
                 {preview && (
                   <p className="text-xs text-muted-foreground mt-1 truncate">{preview}</p>
@@ -159,10 +174,13 @@ export default function LeadList({ leads, stages, loading, onLeadClick, seleccio
             )}
             <th className="text-left py-2.5 px-3 font-medium text-muted-foreground">Nombre</th>
             <th className="text-left py-2.5 px-3 font-medium text-muted-foreground hidden sm:table-cell">Teléfono</th>
-            <th className="text-left py-2.5 px-3 font-medium text-muted-foreground">Etapa</th>
+            <th className="text-left py-2.5 px-3 font-medium text-muted-foreground">{cierre === 'perdido' ? 'Motivo' : 'Etapa'}</th>
             <th className="text-left py-2.5 px-3 font-medium text-muted-foreground hidden md:table-cell">Agente</th>
             <th className="text-left py-2.5 px-3 font-medium text-muted-foreground hidden lg:table-cell">Fuente</th>
-            <th className="text-left py-2.5 px-3 font-medium text-muted-foreground hidden lg:table-cell">Fecha</th>
+            <th className="text-left py-2.5 px-3 font-medium text-muted-foreground hidden lg:table-cell">Ingreso</th>
+            {cierre && (
+              <th className="text-left py-2.5 px-3 font-medium text-muted-foreground">{cierre === 'ganado' ? 'Ganado el' : 'Perdido el'}</th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -201,6 +219,9 @@ export default function LeadList({ leads, stages, loading, onLeadClick, seleccio
                   {lead.contact.phone ?? '—'}
                 </td>
                 <td className="py-2.5 px-3">
+                  {cierre === 'perdido' ? (
+                    <span className="block max-w-xs text-xs text-foreground line-clamp-2">{motivoDe(lead)}</span>
+                  ) : (
                   <span className="flex items-center gap-1.5">
                     {stage && (
                       <span
@@ -210,6 +231,7 @@ export default function LeadList({ leads, stages, loading, onLeadClick, seleccio
                     )}
                     <span className="text-muted-foreground text-xs">{stage?.name ?? '—'}</span>
                   </span>
+                  )}
                 </td>
                 <td className="py-2.5 px-3 hidden md:table-cell">
                   <AsignadoChip nombre={lead.assignedUser?.name} color={lead.assignedUser?.avatarColor} className="text-xs" />
@@ -222,11 +244,25 @@ export default function LeadList({ leads, stages, loading, onLeadClick, seleccio
                 <td className="py-2.5 px-3 text-muted-foreground text-xs hidden lg:table-cell">
                   {lead.createdAt ? format(new Date(lead.createdAt), 'dd/MM/yy') : '—'}
                 </td>
+                {cierre && <td className="py-2.5 px-3 text-foreground text-xs tabular-nums whitespace-nowrap">{fechaCierre(lead)}</td>}
               </tr>
             )
           })}
         </tbody>
       </table>
+
+      {verMas && (
+        <div className="p-3 text-center">
+          <button
+            type="button"
+            onClick={verMas.onClick}
+            disabled={verMas.cargando}
+            className="min-h-[44px] md:min-h-0 px-4 py-2 text-sm rounded-md border border-border text-foreground hover:bg-accent transition-colors disabled:opacity-50"
+          >
+            {verMas.cargando ? 'Cargando...' : `${verMas.texto}. Ver más`}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
