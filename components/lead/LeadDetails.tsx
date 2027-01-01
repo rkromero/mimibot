@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { formatFechaHoraAR } from '@/lib/dates'
 import { cn, relativeTime } from '@/lib/utils'
 import { PROVINCIAS_AR } from '@/lib/validations/clientes'
+import { refrescarLead } from '@/lib/leads/cache'
 import type { LeadWithContact } from '@/types/db'
 
 type Props = { lead: LeadWithContact }
@@ -13,6 +14,7 @@ type Props = { lead: LeadWithContact }
 // muestra o al convertir el lead (ver lib/clientes/conversion.ts).
 type EditableField =
   | 'empresa'
+  | 'email'
   | 'budget'
   | 'productInterest'
   | 'notes'
@@ -31,6 +33,7 @@ export default function LeadDetails({ lead }: Props) {
   }
   const [values, setValues] = useState({
     empresa: lead.empresa ?? '',
+    email: lead.contact.email ?? '',
     budget: lead.budget ?? '',
     productInterest: lead.productInterest ?? '',
     notes: lead.notes ?? '',
@@ -41,22 +44,42 @@ export default function LeadDetails({ lead }: Props) {
     cuit: lead.cuit ?? '',
   })
 
+  const guardados = useRef(values)
+  const [error, setError] = useState<string | null>(null)
+
   // `valor` permite guardar en el mismo evento que cambia el estado (desplegable
   // de provincia), sin esperar al re-render.
   async function save(field: EditableField, valor?: string) {
     setEditing(null)
-    const v = valor ?? values[field]
-    await fetch(`/api/leads/${lead.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ [field]: v || null }),
-    })
-    void queryClient.invalidateQueries({ queryKey: ['lead', lead.id] })
-    void queryClient.invalidateQueries({ queryKey: ['leads'] })
+    setError(null)
+    const v = (valor ?? values[field]).trim()
+    if (v === guardados.current[field]) return
+    try {
+      const res = await fetch(`/api/leads/${lead.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [field]: v || null }),
+      })
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error)
+      guardados.current = { ...guardados.current, [field]: v }
+      void queryClient.invalidateQueries({ queryKey: ['lead', lead.id] })
+      refrescarLead(queryClient, lead.id)
+    } catch (e) {
+      // Se vuelve a abrir el campo con lo que se escribió, para corregirlo
+      setEditing(field)
+      setError((e instanceof Error && e.message) || 'No se pudo guardar. Probá de nuevo.')
+    }
+  }
+
+  function cancelar() {
+    setEditing(null)
+    setError(null)
+    setValues(guardados.current)
   }
 
   return (
     <div className="py-2">
+      {error && <p role="alert" className="mx-4 mb-2 rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-300">{error}</p>}
       <Section label="Contacto">
         <InlineEdit
           label="Empresa / marca"
@@ -65,10 +88,19 @@ export default function LeadDetails({ lead }: Props) {
           onEdit={() => setEditing('empresa')}
           onChange={(v) => setValues((p) => ({ ...p, empresa: v }))}
           onSave={() => save('empresa')}
-          onCancel={() => setEditing(null)}
+          onCancel={cancelar}
         />
         <Row label="Teléfono" value={lead.contact.phone ?? '—'} />
-        <Row label="Email" value={lead.contact.email ?? '—'} />
+        <InlineEdit
+          label="Mail"
+          tipo="email"
+          value={values.email}
+          isEditing={editing === 'email'}
+          onEdit={() => setEditing('email')}
+          onChange={(v) => setValues((p) => ({ ...p, email: v }))}
+          onSave={() => save('email')}
+          onCancel={cancelar}
+        />
         <InlineEdit
           label="CUIT / DNI"
           value={values.cuit}
@@ -76,7 +108,7 @@ export default function LeadDetails({ lead }: Props) {
           onEdit={() => setEditing('cuit')}
           onChange={(v) => setValues((p) => ({ ...p, cuit: v }))}
           onSave={() => save('cuit')}
-          onCancel={() => setEditing(null)}
+          onCancel={cancelar}
         />
         <Row label="Fuente" value={sourceLabel(lead.source)} />
         {campo('canal_origen') && <Row label="Llegó desde" value={campo('canal_origen')!} />}
@@ -100,7 +132,7 @@ export default function LeadDetails({ lead }: Props) {
           onEdit={() => setEditing('budget')}
           onChange={(v) => setValues((p) => ({ ...p, budget: v }))}
           onSave={() => save('budget')}
-          onCancel={() => setEditing(null)}
+          onCancel={cancelar}
           prefix="$"
         />
         <InlineEdit
@@ -110,7 +142,7 @@ export default function LeadDetails({ lead }: Props) {
           onEdit={() => setEditing('productInterest')}
           onChange={(v) => setValues((p) => ({ ...p, productInterest: v }))}
           onSave={() => save('productInterest')}
-          onCancel={() => setEditing(null)}
+          onCancel={cancelar}
         />
       </Section>
 
@@ -122,7 +154,7 @@ export default function LeadDetails({ lead }: Props) {
           onEdit={() => setEditing('direccion')}
           onChange={(v) => setValues((p) => ({ ...p, direccion: v }))}
           onSave={() => save('direccion')}
-          onCancel={() => setEditing(null)}
+          onCancel={cancelar}
         />
         <InlineEdit
           label="Localidad"
@@ -131,7 +163,7 @@ export default function LeadDetails({ lead }: Props) {
           onEdit={() => setEditing('localidad')}
           onChange={(v) => setValues((p) => ({ ...p, localidad: v }))}
           onSave={() => save('localidad')}
-          onCancel={() => setEditing(null)}
+          onCancel={cancelar}
         />
         <InlineSelect
           label="Provincia"
@@ -144,7 +176,7 @@ export default function LeadDetails({ lead }: Props) {
             setValues((p) => ({ ...p, provincia: v }))
             void save('provincia', v)
           }}
-          onCancel={() => setEditing(null)}
+          onCancel={cancelar}
         />
         <InlineEdit
           label="Código postal"
@@ -153,7 +185,7 @@ export default function LeadDetails({ lead }: Props) {
           onEdit={() => setEditing('codigoPostal')}
           onChange={(v) => setValues((p) => ({ ...p, codigoPostal: v }))}
           onSave={() => save('codigoPostal')}
-          onCancel={() => setEditing(null)}
+          onCancel={cancelar}
         />
       </Section>
 
@@ -166,7 +198,7 @@ export default function LeadDetails({ lead }: Props) {
               onChange={(e) => setValues((p) => ({ ...p, notes: e.target.value }))}
               rows={4}
               className={cn(
-                'w-full px-2 py-1.5 text-sm rounded border resize-none',
+                'w-full px-2 py-1.5 text-base md:text-sm rounded border resize-none',
                 'border-border bg-background text-foreground',
                 'focus:outline-none focus:ring-1 focus:ring-ring',
               )}
@@ -179,7 +211,7 @@ export default function LeadDetails({ lead }: Props) {
                 Guardar
               </button>
               <button
-                onClick={() => setEditing(null)}
+                onClick={cancelar}
                 className="text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 Cancelar
@@ -218,13 +250,13 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between px-4 py-1.5 gap-3">
       <span className="text-xs text-muted-foreground shrink-0">{label}</span>
-      <span className="text-xs text-foreground text-right truncate">{value}</span>
+      <span className="text-sm md:text-xs text-foreground text-right truncate" title={value}>{value}</span>
     </div>
   )
 }
 
 function InlineEdit({
-  label, value, isEditing, onEdit, onChange, onSave, onCancel, prefix,
+  label, value, isEditing, onEdit, onChange, onSave, onCancel, prefix, tipo = 'text',
 }: {
   label: string
   value: string
@@ -234,7 +266,10 @@ function InlineEdit({
   onSave: () => void
   onCancel: () => void
   prefix?: string
+  tipo?: 'text' | 'email'
 }) {
+  // Enter y Escape ya cierran el campo: que el blur que viene después no guarde de nuevo
+  const cerrado = useRef(false)
   return (
     <div className="flex items-center justify-between px-4 py-1.5 gap-3">
       <span className="text-xs text-muted-foreground shrink-0">{label}</span>
@@ -243,14 +278,20 @@ function InlineEdit({
           {prefix && <span className="text-xs text-muted-foreground">{prefix}</span>}
           <input
             autoFocus
+            type={tipo === 'email' ? 'email' : 'text'}
+            aria-label={label}
             value={value}
+            onFocus={() => { cerrado.current = false }}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={(e) => {
+              if (e.key !== 'Enter' && e.key !== 'Escape') return
+              cerrado.current = true
               if (e.key === 'Enter') onSave()
-              if (e.key === 'Escape') onCancel()
+              else onCancel()
             }}
+            onBlur={() => { if (!cerrado.current) onSave() }}
             className={cn(
-              'w-24 px-1.5 py-0.5 text-xs rounded border',
+              'w-44 min-w-0 px-1.5 py-1.5 md:py-0.5 text-base md:text-xs rounded border',
               'border-border bg-background text-foreground',
               'focus:outline-none focus:ring-1 focus:ring-ring',
             )}
@@ -259,7 +300,7 @@ function InlineEdit({
       ) : (
         <button
           onClick={onEdit}
-          className="text-xs text-foreground hover:text-primary transition-colors text-right truncate max-w-[120px]"
+          className="min-h-[40px] md:min-h-0 text-sm md:text-xs text-foreground hover:text-primary transition-colors text-right truncate min-w-0"
         >
           {value ? `${prefix ?? ''}${value}` : <span className="text-muted-foreground">—</span>}
         </button>
@@ -299,7 +340,7 @@ function InlineSelect({
           }}
           aria-label={label}
           className={cn(
-            'w-36 px-1.5 py-0.5 text-xs rounded border',
+            'w-44 px-1.5 py-1.5 md:py-0.5 text-base md:text-xs rounded border',
             'border-border bg-background text-foreground',
             'focus:outline-none focus:ring-1 focus:ring-ring',
           )}
@@ -312,7 +353,7 @@ function InlineSelect({
       ) : (
         <button
           onClick={onEdit}
-          className="text-xs text-foreground hover:text-primary transition-colors text-right truncate max-w-[120px]"
+          className="min-h-[40px] md:min-h-0 text-sm md:text-xs text-foreground hover:text-primary transition-colors text-right truncate min-w-0"
         >
           {value || <span className="text-muted-foreground">—</span>}
         </button>

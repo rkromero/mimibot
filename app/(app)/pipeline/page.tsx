@@ -12,9 +12,6 @@ export default async function PipelinePage() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between px-4 h-12 border-b border-border shrink-0">
-        <h1 className="text-md font-semibold">Pipeline</h1>
-      </div>
       <KanbanBoard stages={stages} user={session!.user} />
     </div>
   )

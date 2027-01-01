@@ -38,6 +38,8 @@ export type AsignarLeadsInput = z.infer<typeof asignarLeadsSchema>
 export const updateLeadSchema = z.object({
   stageId: z.string().uuid().optional(),
   empresa: z.string().max(200).nullable().optional(),
+  /** Se guarda en el contacto; vacío lo borra */
+  email: z.string().trim().toLowerCase().email('Ese mail no es válido').max(200).nullable().optional(),
   assignedTo: z.string().uuid().nullable().optional(),
   budget: z.string().nullable().optional(),
   productInterest: z.string().max(500).nullable().optional(),
@@ -186,6 +188,10 @@ export const leadFiltersSchema = z.object({
   source: z.enum(['whatsapp', 'landing', 'manual']).optional(),
   search: z.string().max(200).optional(),
   stageId: z.string().uuid().optional(),
+  /** Un solo lead, para refrescar su tarjeta */
+  leadId: z.string().uuid().optional(),
+  /** 'responder' = el cliente espera respuesta (ver lib/leads/espera.ts) */
+  espera: z.enum(['responder']).optional(),
   /** 'hoy' = recordatorio de llamada de hoy o vencido · 'todos' = con recordatorio */
   recordatorio: z.enum(['hoy', 'todos']).optional(),
   /** 'sin_avisar' = muestra entregada a la que todavía no se le avisó al cliente (ver lib/leads/muestra-aviso.ts) */

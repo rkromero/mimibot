@@ -1,9 +1,11 @@
 'use client'
 
+import { refrescarLead } from '@/lib/leads/cache'
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Hourglass, Send, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { claseAccion } from '@/lib/leads/acciones'
 import { formatFechaHoraAR } from '@/lib/dates'
 import { useToast } from '@/components/shared/ToastProvider'
 import { REASON_ULTIMO_SEGUIMIENTO } from '@/lib/followup/ultimo-seguimiento'
@@ -19,7 +21,6 @@ export type SeguimientoLead = {
 type Props = {
   leadId: string
   seguimiento?: SeguimientoLead | null
-  mobile?: boolean
 }
 
 type Preview = {
@@ -34,8 +35,6 @@ type Preview = {
 // Queries que muestran el estado del seguimiento o el chat
 const QUERIES_A_REFRESCAR = (leadId: string) => [
   ['lead', leadId],
-  ['leads-col'],
-  ['leads-list'],
   ['inbox'],
   ['messages'],
 ]
@@ -43,7 +42,7 @@ const QUERIES_A_REFRESCAR = (leadId: string) => [
 // Botón "Último seguimiento" del panel del lead: manda la plantilla aprobada y,
 // si no responde en las horas configuradas, el lead pasa a Perdido. Mientras
 // espera, el botón muestra cuándo cierra y permite cancelar.
-export default function UltimoSeguimientoButton({ leadId, seguimiento, mobile }: Props) {
+export default function UltimoSeguimientoButton({ leadId, seguimiento }: Props) {
   const [open, setOpen] = useState(false)
   const esperando =
     seguimiento?.followUpReason === REASON_ULTIMO_SEGUIMIENTO &&
@@ -60,15 +59,9 @@ export default function UltimoSeguimientoButton({ leadId, seguimiento, mobile }:
             ? `Último seguimiento enviado. Si no responde antes del ${formatFechaHoraAR(seguimiento.nextFollowUpAt!)} pasa a Perdido`
             : 'Mandar la plantilla de último seguimiento y cerrar el lead si no responde'
         }
-        className={cn(
-          'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors',
-          esperando
-            ? 'border-amber-500 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50'
-            : 'border-border text-foreground hover:bg-accent',
-          mobile && 'min-h-[44px] flex-1 justify-center text-sm',
-        )}
+        className={cn(claseAccion(), esperando && 'border-amber-500 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50')}
       >
-        {esperando ? <Hourglass size={13} /> : <Send size={13} />}
+        {esperando ? <Hourglass size={15} /> : <Send size={15} />}
         {esperando ? `Cierra ${formatFechaHoraAR(seguimiento.nextFollowUpAt!, true)}` : 'Último seguimiento'}
       </button>
       {open && (
@@ -124,6 +117,7 @@ function UltimoSeguimientoModal({ leadId, esperando, onClose }: ModalProps) {
     for (const queryKey of QUERIES_A_REFRESCAR(leadId)) {
       void queryClient.invalidateQueries({ queryKey })
     }
+    refrescarLead(queryClient, leadId)
   }
 
   async function enviar() {

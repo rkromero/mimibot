@@ -1,5 +1,6 @@
 'use client'
 
+import { refrescarLead } from '@/lib/leads/cache'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -60,8 +61,7 @@ export default function AsignadoSelector({ leadId, assignedTo, nombre, color, is
       toast.success(nuevo ? `Asignado a ${nuevo}` : 'Quedó sin asignar')
       void queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
       void queryClient.invalidateQueries({ queryKey: ['inbox'] })
-      void queryClient.invalidateQueries({ queryKey: ['leads-col'] })
-      void queryClient.invalidateQueries({ queryKey: ['leads-list'] })
+      if (leadId) refrescarLead(queryClient, leadId)
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'No se pudo reasignar'),
   })

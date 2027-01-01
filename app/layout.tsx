@@ -42,14 +42,19 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html
+      lang="es"
+      // Las variables van en <html>: Tailwind define ahí la fuente base y en <body> no las ve
+      className={`${inter.variable} ${montserrat.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <meta name="theme-color" content="#C8102E" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
       </head>
-      <body className={`${inter.variable} ${montserrat.variable} antialiased`}>
+      <body className="antialiased">
         <QueryProvider>{children}</QueryProvider>
         <script
           dangerouslySetInnerHTML={{

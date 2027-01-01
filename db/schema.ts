@@ -523,6 +523,8 @@ export const clientes = pgTable('clientes', {
   lng: doublePrecision('lng'),
   geocodedAt: timestamp('geocoded_at', { mode: 'date' }),
   geocodeStatus: text('geocode_status'),
+  /** El aviso "le toca volver a pedir" no aparece hasta este día (ver lib/clientes/recompra.ts) */
+  recompraPospuestaHasta: date('recompra_pospuesta_hasta'),
   createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
   deletedAt: timestamp('deleted_at', { mode: 'date' }),
@@ -1330,3 +1332,18 @@ export const mailConfig = pgTable('mail_config', {
   ultimoError: text('ultimo_error'),
   updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
 })
+
+// ─── Gasto en publicidad ──────────────────────────────────────────────────────
+// Lo gastado por mes en cada canal pago, cargado a mano en Fuentes de leads
+// para ver cuánto cuesta cada cliente (lib/fuentes/gasto.ts).
+
+export const gastoPublicidad = pgTable('gasto_publicidad', {
+  /** YYYY-MM */
+  mes: text('mes').notNull(),
+  canal: text('canal').notNull(),
+  monto: decimal('monto', { precision: 14, scale: 2 }).notNull(),
+  actualizadoPor: uuid('actualizado_por').references(() => users.id),
+  updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.mes, t.canal] }),
+])

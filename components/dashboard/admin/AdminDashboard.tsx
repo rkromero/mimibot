@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import EquipoResumen from './EquipoResumen'
 import VendedoresGrid from './VendedoresGrid'
@@ -10,6 +11,7 @@ import VendedorModal from './VendedorModal'
 import AdminKPISection from './AdminKPISection'
 import EmbudoSection from './EmbudoSection'
 import VisitasCreadasPanel from './VisitasCreadasPanel'
+import { paramsAlcance, traerDatos, useKpisDashboard, useUsuariosDashboard } from './consultas'
 import type { Granularidad } from '@/lib/admin/dashboard.service'
 
 const GRANULARIDADES: Array<{ value: Granularidad; label: string }> = [
@@ -19,7 +21,6 @@ const GRANULARIDADES: Array<{ value: Granularidad; label: string }> = [
 ]
 
 type Territorio = { id: string; nombre: string }
-type GerenteUser = { id: string; name: string | null; email: string; role: 'admin' | 'gerente' | 'agent' | 'vendedor' | 'rtv' }
 
 type EstadoMeta = 'en_curso' | 'cumplida' | 'no_cumplida'
 type EstadoCobertura = EstadoMeta | 'na'
@@ -65,15 +66,6 @@ interface MetaAvance {
   pctCobranza: MetricaCobertura
 }
 
-interface User {
-  id: string
-  name: string | null
-  email: string
-  role: 'admin' | 'gerente' | 'agent' | 'vendedor' | 'rtv'
-  avatarColor: string
-  isActive: boolean
-}
-
 interface AdminDashboardProps {
   currentAnio: number
   currentMes: number
@@ -105,79 +97,36 @@ export default function AdminDashboard({
   const [granularidad, setGranularidad] = useState<Granularidad>('dia')
   const [territorioFiltro, setTerritorioFiltro] = useState('')
   const [gerenteFiltro, setGerenteFiltro] = useState('')
-  const [territorios, setTerritorios] = useState<Territorio[]>([])
-  const [gerentes, setGerentes] = useState<GerenteUser[]>([])
-  const [avances, setAvances] = useState<MetaAvance[] | null>(null)
-  const [users, setUsers] = useState<User[] | null>(null)
-  const [equipos, setEquipos] = useState<GerenteEquipo[]>([])
   const [rankingMode, setRankingMode] = useState<'vendedor' | 'gerente'>('vendedor')
   const [selectedVendedorId, setSelectedVendedorId] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  // Saldo por cobrar (total histórico, sin filtro de fecha). Respeta territorio/gerente.
-  const [saldoPorCobrar, setSaldoPorCobrar] = useState<number | null>(null)
-  const [saldoLoading, setSaldoLoading] = useState(true)
 
-  // Load static filter options + equipos por gerente (para el toggle "Por gerente")
-  useEffect(() => {
-    void Promise.all([
-      fetch('/api/territorios').then(async (r) => r.ok ? ((await r.json()) as { data: Territorio[] }).data : []),
-      fetch('/api/users?role=gerente').then(async (r) => r.ok ? ((await r.json()) as { data: GerenteUser[] }).data : []),
-      fetch('/api/admin/gerentes-equipos').then(async (r) => r.ok ? ((await r.json()) as { data: GerenteEquipo[] }).data : []),
-    ]).then(([t, g, eq]) => { setTerritorios(t); setGerentes(g); setEquipos(eq) })
-  }, [])
+  const alcance = { territorioId: territorioFiltro || undefined, gerenteId: gerenteFiltro || undefined }
+  const { data: territorios = [] } = useQuery({
+    queryKey: ['dashboard', 'territorios'],
+    queryFn: () => traerDatos<Territorio[]>('/api/territorios', 'Error al cargar territorios'),
+    staleTime: 5 * 60_000,
+  })
+  const { data: users = null, error: errorUsuarios } = useUsuariosDashboard()
+  const gerentes = (users ?? []).filter((u) => u.role === 'gerente')
 
-  const fetchData = useCallback(async (a: number, m: number, tid: string, gid: string) => {
-    setLoading(true)
-    setError(null)
-    try {
-      const qs = new URLSearchParams({ anio: String(a), mes: String(m) })
-      if (tid) qs.set('territorioId', tid)
-      else if (gid) qs.set('gerenteId', gid)
+  // Las metas son mensuales y solo se ven en "Mes": recién ahí se piden
+  const verMetas = granularidad === 'mes'
+  const { data: equipos = [] } = useQuery({
+    queryKey: ['dashboard', 'equipos'],
+    queryFn: () => traerDatos<GerenteEquipo[]>('/api/admin/gerentes-equipos', 'Error al cargar equipos'),
+    enabled: verMetas,
+    staleTime: 5 * 60_000,
+  })
+  const qsAvance = paramsAlcance({ anio: String(anio), mes: String(mes) }, alcance)
+  const { data: avances = null, isLoading: loading, error: errorAvances } = useQuery({
+    queryKey: ['dashboard', 'avance', qsAvance],
+    queryFn: () => traerDatos<MetaAvance[]>(`/api/metas/avance?${qsAvance}`, 'Error al cargar avances'),
+    enabled: verMetas,
+  })
+  const error = (errorUsuarios ?? errorAvances)?.message ?? null
 
-      const [avancesRes, usersRes] = await Promise.all([
-        fetch(`/api/metas/avance?${qs.toString()}`),
-        fetch('/api/users'),
-      ])
-
-      if (!avancesRes.ok) throw new Error('Error al cargar avances')
-      if (!usersRes.ok) throw new Error('Error al cargar usuarios')
-
-      const avancesJson = (await avancesRes.json()) as { data: MetaAvance[] }
-      const usersJson = (await usersRes.json()) as { data: User[] }
-
-      setAvances(avancesJson.data ?? [])
-      setUsers(usersJson.data ?? [])
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Error al cargar datos')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void fetchData(anio, mes, territorioFiltro, gerenteFiltro)
-  }, [anio, mes, territorioFiltro, gerenteFiltro, fetchData])
-
-  // Saldo por cobrar: total histórico (sin filtro de fecha) → independiente de la
-  // granularidad; solo depende del scope de territorio/gerente. Fetch liviano y
-  // tolerante a fallos (no rompe el header si falla).
-  useEffect(() => {
-    let cancelled = false
-    setSaldoLoading(true)
-    const qs = new URLSearchParams({ granularidad: 'mes' })
-    if (territorioFiltro) qs.set('territorioId', territorioFiltro)
-    else if (gerenteFiltro) qs.set('gerenteId', gerenteFiltro)
-    fetch(`/api/admin/dashboard-kpis?${qs.toString()}`)
-      .then(async (r) => {
-        if (!r.ok) throw new Error('Error al cargar saldo por cobrar')
-        return (await r.json()) as { data: { saldoPorCobrarTotal?: number } }
-      })
-      .then((json) => { if (!cancelled) setSaldoPorCobrar(json.data?.saldoPorCobrarTotal ?? 0) })
-      .catch(() => { if (!cancelled) setSaldoPorCobrar(null) })
-      .finally(() => { if (!cancelled) setSaldoLoading(false) })
-    return () => { cancelled = true }
-  }, [territorioFiltro, gerenteFiltro])
+  const { data: kpis, isLoading: saldoLoading } = useKpisDashboard(granularidad, alcance)
+  const saldoPorCobrar = kpis?.saldoPorCobrarTotal ?? null
 
   const showCargarMetas = isLastWeekOfMonth(new Date())
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { refrescarPipeline } from '@/lib/leads/cache'
 import { useState, useRef, useTransition } from 'react'
 import { X, Upload, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -96,7 +97,7 @@ export default function BulkImportModal({ stages, userRole, onClose }: Props) {
         const json = await res.json() as { data?: typeof result; error?: string }
         if (!res.ok) { setApiError(json.error ?? 'Error al importar'); return }
         setResult(json.data ?? null)
-        void queryClient.invalidateQueries({ queryKey: ['leads'] })
+        refrescarPipeline(queryClient)
       } catch {
         setApiError('Error de conexión')
       }

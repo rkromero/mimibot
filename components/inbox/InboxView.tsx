@@ -1,45 +1,26 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Bot, MessageSquare } from 'lucide-react'
-import { cn, relativeTime } from '@/lib/utils'
-import Avatar from '@/components/shared/Avatar'
-import AsignadoChip from '@/components/shared/AsignadoChip'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, MessageSquare } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import AsignadoSelector from '@/components/shared/AsignadoSelector'
-import RecordatorioChip from '@/components/shared/RecordatorioChip'
 import LeadPanel from '@/components/lead/LeadPanel'
 import QuickReplies from '@/components/chat/QuickReplies'
+import BotToggle from './BotToggle'
+import ListaConversaciones from './ListaConversaciones'
+import {
+  CLAVE_CONTEOS, claveLista, claveSuelta, itemsDe, paramsDeFiltro, refrescarConversacion, traerInbox,
+  type FiltroInbox, type PaginaInbox, type PestanaInbox,
+} from '@/lib/inbox/cache'
+import { useCrmEvents } from '@/lib/realtime/use-crm-events'
+import { useDemorado } from '@/lib/ui/use-demorado'
 import type { Session } from 'next-auth'
 import { esRolVentas } from '@/lib/authz/roles'
 import { emitirInsertarTexto } from '@/lib/inbox/composer-events'
 import { escucharAbrirConversacion, setConversacionActiva } from '@/lib/inbox/conversacion-activa'
 import { nombreLead } from '@/lib/clientes/nombre'
-
-type Filter = 'mine' | 'unassigned' | 'all'
-
-type InboxItem = {
-  conversationId: string
-  tipo: 'cliente' | 'lead'
-  leadId: string | null
-  clienteId: string | null
-  nombre: string
-  /** Empresa / marca del lead o del cliente */
-  empresa: string | null
-  contactPhone: string | null
-  unreadCount: number
-  lastMessageAt: string | null
-  lastMessageBody: string | null
-  lastMessageType: string | null
-  assignedUserName: string | null
-  assignedUserColor: string | null
-  assignedUserId: string | null
-  botEnabled: boolean | null
-  /** Recordatorio de llamada del lead abierto (YYYY-MM-DD) */
-  recordatorioAt: string | null
-  recordatorioNota: string | null
-}
 
 type Props = { user: Session['user'] }
 
@@ -56,71 +37,66 @@ export default function InboxView({ user }: Props) {
 
   const [selectedConvId, setSelectedConvId] = useState<string | null>(initConvId)
   // Admin y gerente entran en "Todos" (ven todo el inbox de una); ventas solo tiene "Míos".
-  const [filter, setFilter] = useState<Filter>(isRestrictedRole ? 'mine' : 'all')
+  const [filter, setFilter] = useState<PestanaInbox>(isRestrictedRole ? 'mine' : 'all')
   const [mobileView, setMobileView] = useState<'list' | 'conversation'>(
     initConvId ?? initLeadId ? 'conversation' : 'list',
   )
   const [qrOpen, setQrOpen] = useState(false)
   // Filtro "No leídos": se combina con la pestaña activa
   const [soloNoLeidos, setSoloNoLeidos] = useState(false)
+  const [texto, setTexto] = useState('')
 
-  const fetchFilter = async (f: Filter): Promise<InboxItem[]> => {
-    // Sin paginación en la lista: se pide el máximo que admite el API (200).
-    const res = await fetch(`/api/inbox?filter=${f}&limit=200`)
-    if (!res.ok) throw new Error('Error al cargar inbox')
-    const json = await res.json() as { data: InboxItem[] }
-    return json.data
-  }
+  const buscado = useDemorado(texto.trim())
+  const filtro: FiltroInbox = { filter, search: buscado, sinLeer: soloNoLeidos }
 
-  const { data: mineData = [], isLoading: loadingMine } = useQuery({
-    queryKey: ['inbox', 'mine'],
-    queryFn: () => fetchFilter('mine'),
+  const lista = useInfiniteQuery({
+    queryKey: claveLista(filtro),
+    queryFn: ({ pageParam }) => traerInbox({ ...paramsDeFiltro(filtro), page: String(pageParam), limit: '50' }),
+    initialPageParam: 1 as number,
+    getNextPageParam: (ultima: PaginaInbox): number | undefined => (ultima.hayMas ? ultima.page + 1 : undefined),
     refetchOnWindowFocus: false,
     staleTime: 15_000,
   })
-  const { data: unassignedData = [], isLoading: loadingUnassigned } = useQuery({
-    queryKey: ['inbox', 'unassigned'],
-    queryFn: () => fetchFilter('unassigned'),
+  const items = useMemo(() => itemsDe(lista.data), [lista.data])
+  const { fetchNextPage } = lista
+  const cargarMas = useCallback(() => void fetchNextPage(), [fetchNextPage])
+
+  const { data: conteos } = useQuery({
+    queryKey: CLAVE_CONTEOS,
+    queryFn: async () => {
+      const res = await fetch('/api/inbox?conteos=true')
+      if (!res.ok) throw new Error('Error al contar el Inbox')
+      return ((await res.json()) as { data: Record<PestanaInbox | `${PestanaInbox}SinLeer`, number> }).data
+    },
     refetchOnWindowFocus: false,
     staleTime: 15_000,
-    enabled: !isRestrictedRole,
   })
-  const { data: allData = [], isLoading: loadingAll } = useQuery({
-    queryKey: ['inbox', 'all'],
-    queryFn: () => fetchFilter('all'),
-    refetchOnWindowFocus: false,
+
+  // Conversación abierta desde un link o una notificación que no está entre las cargadas
+  const enLista = selectedConvId ? items.find((i) => i.conversationId === selectedConvId) : undefined
+  const buscarSuelta = selectedConvId ?? (initLeadId && !initConvId ? initLeadId : null)
+  const { data: suelta } = useQuery({
+    queryKey: claveSuelta(buscarSuelta ?? ''),
+    queryFn: async () => (await traerInbox(selectedConvId ? { conversation: selectedConvId } : { lead: initLeadId! })).data[0] ?? null,
+    enabled: !!buscarSuelta && !enLista,
     staleTime: 15_000,
-    enabled: !isRestrictedRole,
   })
+  const selectedItem = enLista ?? (suelta && (!selectedConvId || suelta.conversationId === selectedConvId) ? suelta : null)
 
-  const dataMap: Record<Filter, InboxItem[]> = { mine: mineData, unassigned: unassignedData, all: allData }
-  const items = dataMap[filter]
-  const isLoading = loadingMine || loadingUnassigned || loadingAll
-  const counts: Record<Filter, number> = { mine: mineData.length, unassigned: unassignedData.length, all: allData.length }
-
-  // Backwards compat: ?lead= → find the conversation in the list once loaded
+  // ?lead= (links viejos): abre la conversación de ese lead
   useEffect(() => {
-    if (initLeadId && !initConvId && !selectedConvId) {
-      const all = [...mineData, ...unassignedData, ...allData]
-      const match = all.find((i) => i.leadId === initLeadId)
-      if (match) setSelectedConvId(match.conversationId)
-    }
-  }, [mineData, unassignedData, allData, initLeadId, initConvId, selectedConvId])
+    if (!selectedConvId && suelta) setSelectedConvId(suelta.conversationId)
+  }, [suelta, selectedConvId])
 
-  // SSE para actualizar inbox en tiempo real
-  useEffect(() => {
-    const es = new EventSource('/api/realtime/stream')
-    es.onmessage = (e) => {
+  // Con cada mensaje se vuelve a traer solo esa conversación
+  const onEvento = useCallback((ev: Record<string, unknown>) => {
+    if (typeof ev.conversationId === 'string' && ev.type === 'new_message') {
+      refrescarConversacion(queryClient, ev.conversationId, ev.conversationId === selectedConvId)
+    } else if (ev.type === 'lead_updated') {
       void queryClient.invalidateQueries({ queryKey: ['inbox'] })
-      // El panel del lead (bot ON/OFF, etapa, muestra) también cambia por
-      // automatismos del servidor: refrescar el lead del evento.
-      try {
-        const ev = JSON.parse(e.data as string) as { leadId?: string | null }
-        if (ev.leadId) void queryClient.invalidateQueries({ queryKey: ['lead', ev.leadId] })
-      } catch { /* evento sin JSON */ }
     }
-    return () => es.close()
-  }, [queryClient])
+  }, [queryClient, selectedConvId])
+  useCrmEvents(true, onEvento)
 
   // Llegó por una notificación (push, tarjeta o campanita) estando ya en el
   // inbox: la URL cambia sin remontar el componente, hay que seguirla. El
@@ -142,11 +118,6 @@ export default function InboxView({ user }: Props) {
     setConversacionActiva(mobileView === 'conversation' || window.innerWidth >= 768 ? selectedConvId : null)
     return () => setConversacionActiva(null)
   }, [selectedConvId, mobileView])
-
-  const allLoadedItems = [...mineData, ...unassignedData, ...allData]
-  const selectedItem = selectedConvId
-    ? (allLoadedItems.find((i) => i.conversationId === selectedConvId) ?? null)
-    : null
 
   // Conversación abierta desde la ficha del cliente que aún no tiene mensajes:
   // no está en el listado, así que el panel se arma en modo cliente con lo que
@@ -172,15 +143,6 @@ export default function InboxView({ user }: Props) {
     ?? (clienteInicial ? [clienteInicial.nombre, clienteInicial.apellido].filter(Boolean).join(' ') : undefined)
   const panelEmpresa = selectedItem?.empresa ?? clienteInicial?.empresa ?? null
   const panelEncabezado = nombreLead(panelNombre ?? null, panelEmpresa)
-
-  const totalUnread = items.reduce((sum, i) => sum + (i.unreadCount ?? 0), 0)
-  const cantNoLeidos = items.filter((i) => i.unreadCount > 0).length
-  // La conversación abierta se mantiene en la lista aunque se marque leída
-  // al abrirla (si no, desaparecería del filtro mientras la estás viendo).
-  const visibleItems = soloNoLeidos
-    ? items.filter((i) => i.unreadCount > 0 || i.conversationId === selectedConvId)
-    : items
-  const formatCount = (n: number) => (n > 99 ? '99+' : String(n))
 
   function handleCloseConversation() {
     setSelectedConvId(null)
@@ -248,7 +210,6 @@ export default function InboxView({ user }: Props) {
                 mobileMode
               />
             </div>
-            <div className="shrink-0" style={{ height: 'calc(3.5rem + env(safe-area-inset-bottom, 0px))' }} aria-hidden="true" />
           </div>
         </div>
       )}
@@ -261,159 +222,24 @@ export default function InboxView({ user }: Props) {
           mobileView === 'conversation' ? 'hidden md:flex' : 'flex',
         )}
       >
-        <div className="px-4 py-3 border-b border-border">
-          <div className="flex items-center gap-2 mb-2">
-            <h1 className="text-md font-semibold">Inbox</h1>
-            {totalUnread > 0 && (
-              <span className="text-xs font-medium text-primary-foreground bg-primary rounded-full px-1.5 py-0.5 min-w-[18px] text-center tabular-nums">
-                {totalUnread > 99 ? '99+' : totalUnread}
-              </span>
-            )}
-            <button
-              onClick={() => setSoloNoLeidos((v) => !v)}
-              aria-pressed={soloNoLeidos}
-              className={cn(
-                'ml-auto flex items-center gap-1 px-2.5 py-1 text-xs rounded-full border transition-colors duration-100',
-                'min-h-[32px] md:min-h-0',
-                soloNoLeidos
-                  ? 'border-primary bg-primary text-primary-foreground font-medium'
-                  : 'border-border text-muted-foreground hover:text-foreground hover:bg-accent/50',
-              )}
-            >
-              No leídos
-              {cantNoLeidos > 0 && <span className="tabular-nums">({formatCount(cantNoLeidos)})</span>}
-            </button>
-          </div>
-          <div className="flex gap-1">
-            {([
-              { key: 'mine' as Filter, label: 'Mis conversaciones' },
-              { key: 'unassigned' as Filter, label: 'Sin asignar' },
-              { key: 'all' as Filter, label: 'Todos' },
-            ] as const).filter(({ key }) => isRestrictedRole ? key === 'mine' : true).map(({ key, label }) => {
-              const isActive = filter === key
-              return (
-                <button
-                  key={key}
-                  onClick={() => setFilter(key)}
-                  className={cn(
-                    'flex items-center gap-1 px-2.5 py-1 text-xs rounded-md transition-colors duration-100',
-                    isActive
-                      ? 'bg-accent text-foreground font-medium'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
-                  )}
-                >
-                  {label}
-                  <span
-                    className={cn(
-                      'ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-medium tabular-nums',
-                      isActive
-                        ? 'bg-primary/10 text-primary'
-                        : 'bg-muted text-muted-foreground',
-                    )}
-                  >
-                    {formatCount(counts[key])}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Conversaciones */}
-        <div className="flex-1 overflow-y-auto">
-          {isLoading ? (
-            <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
-              Cargando...
-            </div>
-          ) : visibleItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 gap-1">
-              <p className="text-sm text-muted-foreground">
-                {soloNoLeidos ? 'No hay conversaciones sin leer.' : 'No hay conversaciones.'}
-              </p>
-            </div>
-          ) : (
-            visibleItems.map((item) => (
-              // role="button" sobre un <div> (no <button>) porque adentro hay
-              // <div>/<p>: anidar bloques dentro de <button> es HTML inválido y
-              // rompe la hidratación (React #418).
-              <div
-                key={item.conversationId}
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  setSelectedConvId(item.conversationId)
-                  setMobileView('conversation')
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    setSelectedConvId(item.conversationId)
-                    setMobileView('conversation')
-                  }
-                }}
-                className={cn(
-                  'w-full flex items-start gap-3 px-4 py-3 text-left border-b border-border cursor-pointer',
-                  'hover:bg-accent/50 transition-colors duration-100',
-                  'min-h-[72px]',
-                  selectedConvId === item.conversationId && 'bg-accent',
-                  item.unreadCount > 0 && 'border-l-2 border-l-primary',
-                )}
-              >
-                <Avatar
-                  name={nombreLead(item.nombre, item.empresa).principal}
-                  color={item.assignedUserColor ?? '#6b7280'}
-                  size="md"
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-1">
-                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                      <span className={cn(
-                        'text-sm truncate',
-                        item.unreadCount > 0 ? 'font-semibold text-foreground' : 'font-medium text-foreground',
-                      )}>
-                        {nombreLead(item.nombre, item.empresa).principal}
-                      </span>
-                      <span className={cn(
-                        'shrink-0 text-[11.5px] font-medium px-1.5 py-0.5 rounded-full',
-                        item.tipo === 'cliente'
-                          ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                          : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-                      )}>
-                        {item.tipo === 'cliente' ? 'Cliente' : 'Lead'}
-                      </span>
-                      {item.recordatorioAt && (
-                        <RecordatorioChip fecha={item.recordatorioAt} nota={item.recordatorioNota} className="shrink-0" />
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {item.unreadCount > 0 && (
-                        <span className="text-xs font-medium text-primary-foreground bg-primary rounded-full px-1.5 min-w-[18px] text-center tabular-nums">
-                          {item.unreadCount}
-                        </span>
-                      )}
-                      {item.lastMessageAt && (
-                        <span className="text-xs text-muted-foreground">
-                          {relativeTime(item.lastMessageAt)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  {nombreLead(item.nombre, item.empresa).secundario && (
-                    <p className="text-xs text-muted-foreground truncate">
-                      {nombreLead(item.nombre, item.empresa).secundario}
-                    </p>
-                  )}
-                  <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-                    <p className="text-xs text-muted-foreground truncate flex-1 min-w-0">
-                      {previewMessage(item)}
-                    </p>
-                    <AsignadoChip nombre={item.assignedUserName} color={item.assignedUserColor} />
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+        <ListaConversaciones
+          items={items}
+          cargando={lista.isLoading}
+          hayMas={lista.hasNextPage}
+          cargandoMas={lista.isFetchingNextPage}
+          onCargarMas={cargarMas}
+          pestana={filter}
+          onPestana={setFilter}
+          soloMias={isRestrictedRole}
+          conteos={conteos}
+          sinLeer={soloNoLeidos}
+          onSinLeer={setSoloNoLeidos}
+          cantSinLeer={conteos?.[`${filter}SinLeer`] ?? 0}
+          texto={texto}
+          onTexto={setTexto}
+          seleccionada={selectedConvId}
+          onElegir={(id) => { setSelectedConvId(id); setMobileView('conversation') }}
+        />
       </div>
 
       {/* Panel de conversación — desktop */}
@@ -450,57 +276,4 @@ export default function InboxView({ user }: Props) {
       />
     </div>
   )
-}
-
-function BotToggle({ leadId, botEnabled }: { leadId: string; botEnabled: boolean }) {
-  const queryClient = useQueryClient()
-  const [localEnabled, setLocalEnabled] = useState(botEnabled)
-
-  // El estado real cambia solo (el bot se apaga al derivar, se prende al
-  // mandar la propuesta) y el componente se reutiliza al cambiar de
-  // conversación: siempre se alinea con lo último que trajo el servidor.
-  useEffect(() => {
-    setLocalEnabled(botEnabled)
-  }, [botEnabled, leadId])
-
-  async function toggle() {
-    const newVal = !localEnabled
-    setLocalEnabled(newVal)
-    try {
-      const res = await fetch(`/api/leads/${leadId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ botEnabled: newVal }),
-      })
-      if (!res.ok) throw new Error('no se pudo cambiar el bot')
-    } catch {
-      setLocalEnabled(!newVal)
-    } finally {
-      void queryClient.invalidateQueries({ queryKey: ['inbox'] })
-      void queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
-    }
-  }
-
-  return (
-    <button
-      onClick={toggle}
-      className={cn(
-        'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-colors min-h-[44px]',
-        localEnabled ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
-      )}
-    >
-      <Bot size={14} />
-      {localEnabled ? 'Bot ON' : 'Bot OFF'}
-    </button>
-  )
-}
-
-function previewMessage(item: InboxItem): string {
-  if (!item.lastMessageBody && !item.lastMessageType) return 'Sin mensajes'
-  const type = item.lastMessageType
-  if (type === 'image') return 'Imagen'
-  if (type === 'audio') return 'Audio'
-  if (type === 'video') return 'Video'
-  if (type === 'document') return 'Documento'
-  return item.lastMessageBody?.slice(0, 60) ?? ''
 }

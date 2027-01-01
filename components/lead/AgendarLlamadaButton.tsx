@@ -1,7 +1,7 @@
 'use client'
 
 import { PhoneCall } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { claseAccion } from '@/lib/leads/acciones'
 import { useMoverEtapaLead } from './useMoverEtapaLead'
 import type { PipelineStage } from '@/types/db'
 
@@ -12,13 +12,11 @@ type Props = {
   leadId: string
   /** Etapa actual del lead: si ya está en "Llamada" el botón queda deshabilitado */
   stage: PipelineStage | null | undefined
-  mobile?: boolean
 }
 
-// Botón verde "Agendar llamada", a la derecha de "Cotizar" en el panel del lead:
-// mueve el lead a la etapa "Llamada" del pipeline con un clic, sin abrir el
+// "Agendar llamada": mueve el lead a la etapa "Llamada" del pipeline con un clic, sin abrir el
 // desplegable de etapa. Si la etapa no existe (la borraron), no se muestra.
-export default function AgendarLlamadaButton({ leadId, stage, mobile }: Props) {
+export default function AgendarLlamadaButton({ leadId, stage }: Props) {
   const { stages, isSaving, moverA } = useMoverEtapaLead(leadId)
   const destino = stages.find((s) => s.slug === SLUG_ETAPA_AGENDAR_LLAMADA)
   if (!destino) return null
@@ -31,14 +29,9 @@ export default function AgendarLlamadaButton({ leadId, stage, mobile }: Props) {
       onClick={() => void moverA(destino.id)}
       disabled={isSaving || yaEsta}
       title={yaEsta ? `El lead ya está en "${destino.name}"` : `Mover el lead a "${destino.name}"`}
-      className={cn(
-        'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border',
-        'border-green-600 bg-green-600 text-white hover:bg-green-700 hover:border-green-700 transition-colors',
-        'disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-green-600',
-        mobile && 'min-h-[44px] flex-1 justify-center text-sm',
-      )}
+      className={claseAccion()}
     >
-      <PhoneCall size={13} />
+      <PhoneCall size={15} />
       Agendar llamada
     </button>
   )

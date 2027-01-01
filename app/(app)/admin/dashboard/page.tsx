@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth'
 import { redirect } from 'next/navigation'
+import TableroTabs from '@/components/admin/tablero/TableroTabs'
 import AdminDashboard from '@/components/dashboard/admin/AdminDashboard'
 import GerenteDashboard from '@/components/dashboard/gerente/GerenteDashboard'
 
@@ -37,20 +38,16 @@ export default async function AdminDashboardPage() {
 
   // Admin sees full team metrics
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="p-4 md:p-6 space-y-6">
-        <div className="flex items-center justify-between">
+    <div className="flex flex-col w-full h-full min-h-0">
+      <TableroTabs />
+      <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="p-4 md:p-6 space-y-6">
           <div>
-            <h1 className="text-xl font-semibold">Dashboard de Equipo</h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Seguimiento de metas del equipo de ventas
-            </p>
+            <h1 className="text-xl font-semibold">Equipo</h1>
+            <p className="text-sm text-muted-foreground mt-1">Metas y actividad del equipo de ventas</p>
           </div>
+          <AdminDashboard currentAnio={now.getFullYear()} currentMes={now.getMonth() + 1} />
         </div>
-        <AdminDashboard
-          currentAnio={now.getFullYear()}
-          currentMes={now.getMonth() + 1}
-        />
       </div>
     </div>
   )

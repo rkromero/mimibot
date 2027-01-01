@@ -362,7 +362,7 @@ describe('GET /api/users — CSV role para PipelineFilters', () => {
 // ─── 12: PipelineFilters usa URL y label correctos ────────────────────────────
 
 describe('PipelineFilters', () => {
-  it('12. usa ?role=agent,vendedor y label "Todos los responsables"', async () => {
+  it('12. usa ?role=agent,vendedor y el rótulo "Responsable"', async () => {
     const { readFile } = await import('fs/promises')
     const { resolve } = await import('path')
     const content = await readFile(
@@ -370,6 +370,6 @@ describe('PipelineFilters', () => {
       'utf-8',
     )
     expect(content).toContain('role=agent,vendedor')
-    expect(content).toContain('Todos los responsables')
+    expect(content).toContain('Responsable')
   })
 })

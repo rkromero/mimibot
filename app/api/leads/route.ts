@@ -2,318 +2,48 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { toWhatsappE164 } from '@/lib/whatsapp/phone'
 import { db } from '@/db'
-import { leads, contacts, pipelineStages, users, conversations, leadTags, tags, messages, activityLog } from '@/db/schema'
-import { eq, and, ilike, inArray, desc, sql, lt, lte, or, isNull, isNotNull } from 'drizzle-orm'
+import { leads, contacts, pipelineStages, leadTags, activityLog } from '@/db/schema'
+import { eq } from 'drizzle-orm'
 import { createLeadSchema, leadFiltersSchema } from '@/lib/validations/lead'
 import { toApiError } from '@/lib/errors'
-import { todayStrAR } from '@/lib/dates'
 import { esRolVentas } from '@/lib/authz/roles'
+import { condicionesLeads, paginaDeLeads, totalesPorEtapa } from '@/lib/leads/listado'
 import { asegurarConversacionLead } from '@/lib/inbox/conversacion-lead'
 import { enviarAperturaLead, type ResultadoApertura } from '@/lib/leads/apertura'
 
-// ─── Cursor helpers ────────────────────────────────────────────────────────────
-
-interface CursorPayload { updatedAt: string; id: string }
-
-function encodeCursor(updatedAt: Date, id: string): string {
-  return Buffer.from(JSON.stringify({ updatedAt: updatedAt.toISOString(), id })).toString('base64url')
-}
-
-function decodeCursor(raw: string): CursorPayload | null {
-  try {
-    return JSON.parse(Buffer.from(raw, 'base64url').toString()) as CursorPayload
-  } catch {
-    return null
-  }
-}
-
-// ─── Shared lead select shape ─────────────────────────────────────────────────
-
-const leadSelect = {
-  lead: leads,
-  contact: contacts,
-  stage: pipelineStages,
-  assignedUser: {
-    id: users.id,
-    name: users.name,
-    avatarColor: users.avatarColor,
-  },
-  unreadCount: conversations.unreadCount,
-  lastMessageBody: messages.body,
-  lastMessageType: messages.contentType,
-  lastMessageAt: messages.sentAt,
-  lastMessageDirection: messages.direction,
-}
-
-async function attachTagsAndMessages(
-  rows: (typeof leadSelect extends infer S ? Record<keyof S, unknown>[] : never)[],
-) {
-  // TypeScript-safe version that works with the actual query result
-  return rows
-}
-
+/**
+ * GET /api/leads con los filtros del Pipeline:
+ * - `totales=1`: cantidad y plata por etapa.
+ * - `leadId=`: ese lead si cumple los filtros (para refrescar una sola tarjeta).
+ * - `stageId=`: una etapa. Sin nada: todos los abiertos. De a `limit`, con `cursor`.
+ */
 export async function GET(req: NextRequest) {
   try {
     const session = await auth()
     if (!session) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
 
     const sp = req.nextUrl.searchParams
-    const params = Object.fromEntries(sp)
-    const filters = leadFiltersSchema.safeParse(params)
-    if (!filters.success) {
-      return NextResponse.json({ error: 'Filtros inválidos' }, { status: 400 })
+    const filters = leadFiltersSchema.safeParse(Object.fromEntries(sp))
+    if (!filters.success) return NextResponse.json({ error: 'Filtros inválidos' }, { status: 400 })
+    const { stageId, leadId } = filters.data
+
+    const conds = await condicionesLeads(session.user, filters.data)
+    if (sp.get('totales') === '1') {
+      return NextResponse.json({ data: conds ? await totalesPorEtapa(conds) : {} })
     }
+    if (!conds) return NextResponse.json({ data: [], nextCursor: null })
 
-    const { agentId, tagId, source, search, stageId, recordatorio, muestra, canal, arquetipo } = filters.data
+    if (leadId) return NextResponse.json(await paginaDeLeads({ conds, leadId, limite: 1 }))
 
-    // ── Role scoping ──────────────────────────────────────────────────────────
-    let effectiveAgentId: string | undefined = agentId
-    let gerenteAgenteIds: string[] | undefined
-
-    if (esRolVentas(session.user.role)) {
-      effectiveAgentId = session.user.id
-    } else if (session.user.role === 'gerente') {
-      const { getSessionContext } = await import('@/lib/territorios/context')
-      const ctx = await getSessionContext(session.user)
-      gerenteAgenteIds = ctx.agentesVisibles
-      if (agentId && ctx.agentesVisibles.includes(agentId)) effectiveAgentId = agentId
-    }
-
-    const baseConditions = [eq(leads.isOpen, true), isNull(leads.deletedAt)]
-    if (gerenteAgenteIds !== undefined) {
-      if (gerenteAgenteIds.length === 0) {
-        return stageId
-          ? NextResponse.json({ data: [], hasMore: false, total: 0, nextCursor: null })
-          : NextResponse.json({ data: [] })
-      }
-      if (effectiveAgentId) {
-        baseConditions.push(eq(leads.assignedTo, effectiveAgentId))
-      } else {
-        baseConditions.push(inArray(leads.assignedTo, gerenteAgenteIds))
-      }
-    } else if (effectiveAgentId) {
-      baseConditions.push(eq(leads.assignedTo, effectiveAgentId))
-    }
-
-    if (source) baseConditions.push(eq(leads.source, source))
-    if (canal) baseConditions.push(sql`${leads.customFields}->>'canal_origen' = ${canal}`)
-    if (arquetipo) baseConditions.push(sql`${leads.customFields}->>'arquetipo' = ${arquetipo}`)
-
-    // Recordatorio de llamada: 'hoy' = de hoy o vencido · 'todos' = con recordatorio
-    if (recordatorio) {
-      baseConditions.push(isNotNull(leads.recordatorioAt))
-      if (recordatorio === 'hoy') baseConditions.push(lte(leads.recordatorioAt, todayStrAR()))
-    }
-
-    // Muestra entregada sin avisar al cliente (Mi día / popup → pipeline)
-    if (muestra === 'sin_avisar') {
-      baseConditions.push(isNotNull(leads.muestraEntregadaAt), isNull(leads.muestraAvisadaAt))
-    }
-
-    // ── Per-column cursor pagination (when stageId is provided) ───────────────
-    if (stageId) {
-      const rawLimit = sp.get('limit')
-      const colLimit = Math.min(100, Math.max(1, parseInt(rawLimit ?? '20', 10) || 20))
-      const rawCursor = sp.get('cursor') ?? null
-      const conditions = [...baseConditions, eq(leads.stageId, stageId)]
-
-      if (search) conditions.push(or(ilike(contacts.name, `%${search}%`), ilike(leads.empresa, `%${search}%`))!)
-      if (tagId) {
-        conditions.push(
-          sql`EXISTS (SELECT 1 FROM ${leadTags} WHERE ${leadTags.leadId} = ${leads.id} AND ${leadTags.tagId} = ${tagId})`,
-        )
-      }
-
-      // Count without cursor for accurate total
-      const [countRow] = await db
-        .select({ total: sql<number>`count(*)::int` })
-        .from(leads)
-        .innerJoin(contacts, eq(leads.contactId, contacts.id))
-        .where(and(...conditions))
-
-      const total = countRow?.total ?? 0
-
-      // Apply cursor
-      const conditionsWithCursor = [...conditions]
-      if (rawCursor) {
-        const cursor = decodeCursor(rawCursor)
-        if (cursor) {
-          const cursorDate = new Date(cursor.updatedAt)
-          const tiebreaker = and(
-            eq(leads.updatedAt, cursorDate),
-            sql`${leads.id} < ${cursor.id}::uuid`,
-          )
-          const cursorSql = or(lt(leads.updatedAt, cursorDate), tiebreaker)
-          if (cursorSql) conditionsWithCursor.push(cursorSql)
-        }
-      }
-
-      const rows = await db
-        .select({
-          lead: leads,
-          contact: contacts,
-          stage: pipelineStages,
-          assignedUser: {
-            id: users.id,
-            name: users.name,
-            avatarColor: users.avatarColor,
-          },
-          unreadCount: conversations.unreadCount,
-          lastMessageBody: messages.body,
-          lastMessageType: messages.contentType,
-          lastMessageAt: messages.sentAt,
-          lastMessageDirection: messages.direction,
+    const etapa = stageId
+      ? await db.query.pipelineStages.findFirst({
+          where: eq(pipelineStages.id, stageId),
+          columns: { isTerminal: true, isWon: true },
         })
-        .from(leads)
-        .innerJoin(contacts, eq(leads.contactId, contacts.id))
-        .innerJoin(pipelineStages, eq(leads.stageId, pipelineStages.id))
-        .leftJoin(users, eq(leads.assignedTo, users.id))
-        .leftJoin(conversations, eq(conversations.leadId, leads.id))
-        // Último mensaje de la conversación: la card muestra su preview y la
-        // fecha ("hace 2 h"); sin esto decía "Sin mensajes" aunque hubiera
-        // no leídos.
-        .leftJoin(
-          messages,
-          sql`${messages.id} = (
-            SELECT id FROM messages
-            WHERE conversation_id = ${conversations.id}
-            ORDER BY sent_at DESC LIMIT 1
-          )`,
-        )
-        .where(and(...conditionsWithCursor))
-        .orderBy(desc(leads.updatedAt), sql`${leads.id} DESC`)
-        .limit(colLimit + 1)
-
-      const hasMore = rows.length > colLimit
-      const page = rows.slice(0, colLimit)
-      const lastRow = page[page.length - 1]
-      const nextCursor = hasMore && lastRow
-        ? encodeCursor(lastRow.lead.updatedAt, lastRow.lead.id)
-        : null
-
-      // Load tags for these leads
-      const leadIds = page.map((r) => r.lead.id)
-      const allLeadTags = leadIds.length > 0
-        ? await db
-            .select({ leadId: leadTags.leadId, tag: tags })
-            .from(leadTags)
-            .innerJoin(tags, eq(leadTags.tagId, tags.id))
-            .where(inArray(leadTags.leadId, leadIds))
-        : []
-
-      const tagsByLead = allLeadTags.reduce<Record<string, typeof tags.$inferSelect[]>>(
-        (acc, r) => { (acc[r.leadId] ??= []).push(r.tag); return acc },
-        {},
-      )
-
-      const data = page.map((r) => ({
-        ...r.lead,
-        contact: r.contact,
-        stage: r.stage,
-        assignedUser: r.assignedUser,
-        tags: tagsByLead[r.lead.id] ?? [],
-        unreadCount: r.unreadCount ?? 0,
-        lastMessage: r.lastMessageAt
-          ? {
-              body: r.lastMessageBody,
-              contentType: r.lastMessageType,
-              sentAt: r.lastMessageAt,
-              direction: r.lastMessageDirection,
-            }
-          : null,
-      }))
-
-      return NextResponse.json({ data, hasMore, total, nextCursor })
-    }
-
-    // ── Board / list view: return all matching leads (existing behavior) ───────
-    const conditions = [...baseConditions]
-    if (source) conditions.push(eq(leads.source, source))
-    if (stageId) conditions.push(eq(leads.stageId, stageId))
-
-    const query = db
-      .select({
-        lead: leads,
-        contact: contacts,
-        stage: pipelineStages,
-        assignedUser: {
-          id: users.id,
-          name: users.name,
-          avatarColor: users.avatarColor,
-        },
-        unreadCount: conversations.unreadCount,
-        lastMessageBody: messages.body,
-        lastMessageType: messages.contentType,
-        lastMessageAt: messages.sentAt,
-        lastMessageDirection: messages.direction,
-      })
-      .from(leads)
-      .innerJoin(contacts, eq(leads.contactId, contacts.id))
-      .innerJoin(pipelineStages, eq(leads.stageId, pipelineStages.id))
-      .leftJoin(users, eq(leads.assignedTo, users.id))
-      .leftJoin(conversations, eq(conversations.leadId, leads.id))
-      .leftJoin(
-        messages,
-        sql`${messages.id} = (
-          SELECT id FROM messages
-          WHERE conversation_id = ${conversations.id}
-          ORDER BY sent_at DESC LIMIT 1
-        )`,
-      )
-      .where(and(...conditions))
-      .orderBy(desc(leads.updatedAt))
-
-    if (search) {
-      conditions.push(or(ilike(contacts.name, `%${search}%`), ilike(leads.empresa, `%${search}%`))!)
-    }
-
-    const rows = await query
-
-    let result = rows
-    if (tagId) {
-      const leadIdsWithTag = await db
-        .select({ leadId: leadTags.leadId })
-        .from(leadTags)
-        .where(eq(leadTags.tagId, tagId))
-      const ids = new Set(leadIdsWithTag.map((r) => r.leadId))
-      result = rows.filter((r) => ids.has(r.lead.id))
-    }
-
-    const leadIds = result.map((r) => r.lead.id)
-    const allLeadTags =
-      leadIds.length > 0
-        ? await db
-            .select({ leadId: leadTags.leadId, tag: tags })
-            .from(leadTags)
-            .innerJoin(tags, eq(leadTags.tagId, tags.id))
-            .where(inArray(leadTags.leadId, leadIds))
-        : []
-
-    const tagsByLead = allLeadTags.reduce<Record<string, typeof tags.$inferSelect[]>>(
-      (acc, r) => { (acc[r.leadId] ??= []).push(r.tag); return acc },
-      {},
-    )
-
-    const data = result.map((r) => ({
-      ...r.lead,
-      contact: r.contact,
-      stage: r.stage,
-      assignedUser: r.assignedUser,
-      tags: tagsByLead[r.lead.id] ?? [],
-      unreadCount: r.unreadCount ?? 0,
-      // Por fecha y no por texto: un último mensaje sin cuerpo (imagen, audio)
-      // también cuenta, la card muestra "Imagen" / "Audio".
-      lastMessage: r.lastMessageAt
-        ? {
-            body: r.lastMessageBody,
-            contentType: r.lastMessageType,
-            sentAt: r.lastMessageAt,
-            direction: r.lastMessageDirection,
-          }
-        : null,
-    }))
-
-    return NextResponse.json({ data })
+      : null
+    if (stageId) conds.push(eq(leads.stageId, stageId))
+    const limite = Math.min(100, Math.max(1, parseInt(sp.get('limit') ?? '50', 10) || 50))
+    return NextResponse.json(await paginaDeLeads({ conds, etapa, limite, cursor: sp.get('cursor') }))
   } catch (err) {
     const { message, status } = toApiError(err)
     return NextResponse.json({ error: message }, { status })

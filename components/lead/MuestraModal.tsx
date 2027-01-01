@@ -1,5 +1,6 @@
 'use client'
 
+import { refrescarLead } from '@/lib/leads/cache'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'
@@ -77,8 +78,7 @@ export default function MuestraModal({ leadId, onClose, onCreated }: Props) {
       void queryClient.invalidateQueries({ queryKey: ['lead-muestra-info', leadId] })
       // El lead pasa a la etapa "Muestra enviada": refrescar panel y kanban
       void queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
-      void queryClient.invalidateQueries({ queryKey: ['leads-list'] })
-      void queryClient.invalidateQueries({ queryKey: ['leads-col'] })
+      refrescarLead(queryClient, leadId)
       void queryClient.invalidateQueries({ queryKey: ['pipeline-stats'] })
       onCreated(json.data.pedidoId)
     } catch {

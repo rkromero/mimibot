@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
-import { db } from '@/db'
-import { activityLog } from '@/db/schema'
-import { eq, desc } from 'drizzle-orm'
 import { canAccessLead } from '@/lib/authz'
+import { historiaDelLead } from '@/lib/leads/historia'
 import { toApiError } from '@/lib/errors'
 import { validateUuidParam } from '@/lib/api/validate-params'
 
@@ -20,12 +18,7 @@ export async function GET(
     if (invalid) return invalid
     await canAccessLead(session.user, id)
 
-    const data = await db.query.activityLog.findMany({
-      where: eq(activityLog.leadId, id),
-      orderBy: [desc(activityLog.createdAt)],
-      limit: 50,
-    })
-
+    const data = await historiaDelLead(id)
     return NextResponse.json({ data })
   } catch (err) {
     const { message, status } = toApiError(err)

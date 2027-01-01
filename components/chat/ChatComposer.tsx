@@ -1,8 +1,9 @@
 'use client'
 
+import { refrescarLead } from '@/lib/leads/cache'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { Send, Paperclip, AlertCircle, Clock } from 'lucide-react'
+import { Send, Paperclip, AlertCircle, Clock, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatFechaHoraAR } from '@/lib/dates'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -17,6 +18,7 @@ import {
 } from '@/lib/inbox/respuestas-rapidas'
 import { suscribirCitar } from '@/lib/inbox/cita'
 import type { MessageWithAttachments } from '@/types/db'
+import AsistenteIA from './AsistenteIA'
 import ComandoRespuestas from './ComandoRespuestas'
 import { CitaPreview } from './Cita'
 
@@ -54,6 +56,7 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
   // Mensaje que se está citando; se manda con el próximo WhatsApp
   const [cita, setCita] = useState<MessageWithAttachments | null>(null)
   const [plantillaKey, setPlantillaKey] = useState<string>('')
+  const [asistenteAbierto, setAsistenteAbierto] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const queryClient = useQueryClient()
@@ -91,6 +94,7 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
 
   useEffect(() => {
     setCita(null)
+    setAsistenteAbierto(false)
     return suscribirCitar(conversationId, (mensaje) => {
       setCita(mensaje)
       setIsNote(false)
@@ -205,8 +209,14 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
    * (lo que se escribió ahí); el envío directo de una respuesta rápida no lo
    * toca, por si había un borrador a medio escribir.
    */
-  function enviarWhatsapp(body: string, { limpiarCuadro }: { limpiarCuadro: boolean }) {
-    if (isPending) return
+  function enviarWhatsapp(
+    body: string,
+    { limpiarCuadro, alTerminar }: { limpiarCuadro: boolean; alTerminar?: (enviado: boolean) => void },
+  ) {
+    if (isPending) {
+      alTerminar?.(false)
+      return
+    }
 
     startTransition(async () => {
       setSendError(null)
@@ -216,7 +226,12 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ conversationId, leadId, body, replyToMessageId: cita?.id }),
-      })
+      }).catch(() => null)
+      alTerminar?.(!!res?.ok)
+      if (!res) {
+        setSendError('No se pudo enviar el mensaje. Revisá la conexión.')
+        return
+      }
 
       if (!res.ok) {
         const data = await res.json() as { error?: string; code?: string }
@@ -274,8 +289,7 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
       if (data.ultimoSeguimiento) {
         // Cambió el estado del lead (cierre programado): refrescar panel y kanban
         if (leadId) void queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
-        void queryClient.invalidateQueries({ queryKey: ['leads-col'] })
-        void queryClient.invalidateQueries({ queryKey: ['leads-list'] })
+        if (leadId) refrescarLead(queryClient, leadId)
         setCierreUltimoSeguimiento(data.data?.cierraEl ?? null)
         setTimeout(() => setCierreUltimoSeguimiento(null), 10000)
         return
@@ -335,6 +349,16 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
           </p>
         </div>
       )}
+      {asistenteAbierto && (
+        <AsistenteIA
+          key={conversationId}
+          conversationId={conversationId}
+          ventanaCerrada={ventanaCerrada}
+          enviando={isPending}
+          onEnviar={(texto) => new Promise((listo) => enviarWhatsapp(texto, { limpiarCuadro: false, alTerminar: listo }))}
+          onCerrar={() => setAsistenteAbierto(false)}
+        />
+      )}
       {/* Tabs: WhatsApp / Nota interna */}
       <div className="flex gap-1 px-3 pt-2">
         <button
@@ -359,6 +383,16 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
         >
           Nota interna
         </button>
+        {!asistenteAbierto && (
+          <button
+            type="button"
+            onClick={() => setAsistenteAbierto(true)}
+            className="ml-auto inline-flex items-center gap-1.5 -my-1 min-h-[40px] md:min-h-0 px-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <Sparkles size={14} />
+            Ayuda con IA
+          </button>
+        )}
       </div>
 
       {cita && !isNote && !mostrarPanelPlantilla && (

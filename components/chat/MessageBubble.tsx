@@ -1,4 +1,4 @@
-import { Check, CheckCheck, Clock, AlertCircle, Reply } from 'lucide-react'
+import { Bot, Check, CheckCheck, Clock, AlertCircle, Reply } from 'lucide-react'
 import { cn, relativeTime } from '@/lib/utils'
 import Avatar from '@/components/shared/Avatar'
 import { tildeDe } from '@/lib/whatsapp/estado-mensaje'
@@ -16,6 +16,7 @@ type Props = {
 
 export default function MessageBubble({ message, citado = null, onIrACitado }: Props) {
   const isOutbound = message.direction === 'outbound'
+  const esBot = isOutbound && message.senderType === 'bot'
   const isInternal = message.contentType === 'internal_note'
 
   if (isInternal) {
@@ -55,22 +56,24 @@ export default function MessageBubble({ message, citado = null, onIrACitado }: P
         )}
       >
         {/* Etiqueta bot/agente */}
-        {isOutbound && message.senderType === 'bot' && (
-          <span className="text-xs text-muted-foreground px-1">Bot</span>
+        {esBot && (
+          <span className="inline-flex items-center gap-1 px-1 text-xs font-medium text-sky-700 dark:text-sky-300"><Bot size={12} />Bot</span>
         )}
 
         <div
           className={cn(
             'px-3 py-2 rounded-lg text-sm leading-relaxed',
-            isOutbound
-              ? 'bg-primary text-primary-foreground rounded-br-sm'
-              : 'bg-zinc-100 dark:bg-zinc-800 text-foreground rounded-bl-sm',
+            // Un color por cada uno que habla; el rojo queda para botones y alertas
+            !isOutbound
+              ? 'bg-zinc-100 dark:bg-zinc-800 text-foreground rounded-bl-sm'
+              : esBot
+                ? 'bg-sky-100 text-sky-950 dark:bg-sky-900/50 dark:text-sky-50 rounded-br-sm'
+                : 'bg-emerald-100 text-emerald-950 dark:bg-emerald-900/50 dark:text-emerald-50 rounded-br-sm',
           )}
         >
           {message.waContextId && (
             <CitaEnMensaje
               citado={citado}
-              isOutbound={isOutbound}
               onIr={() => citado && onIrACitado?.(citado.id)}
             />
           )}

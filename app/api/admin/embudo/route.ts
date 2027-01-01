@@ -28,6 +28,19 @@ function parseFecha(value: string | null): Date | null {
   return date
 }
 
+type Rango = { desde: Date; hasta: Date }
+
+function validarRango(d: string | null, h: string | null): Rango | { error: string } {
+  const desde = parseFecha(d)
+  const hasta = parseFecha(h)
+  if (!desde || !hasta) return { error: 'Fechas inválidas (formato esperado YYYY-MM-DD)' }
+  if (hasta.getTime() <= desde.getTime()) return { error: 'El rango es inválido: "hasta" debe ser posterior a "desde"' }
+  if (Math.round((hasta.getTime() - desde.getTime()) / MS_POR_DIA) > MAX_RANGO_DIAS) {
+    return { error: `El rango no puede superar ${MAX_RANGO_DIAS} días` }
+  }
+  return { desde, hasta }
+}
+
 export async function GET(req: NextRequest) {
   try {
     const session = await auth()
@@ -36,27 +49,13 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url)
 
-    const desde = parseFecha(searchParams.get('desde'))
-    const hasta = parseFecha(searchParams.get('hasta'))
-
-    if (!desde || !hasta) {
-      return NextResponse.json(
-        { error: 'Fechas inválidas (formato esperado YYYY-MM-DD)' },
-        { status: 400 },
-      )
-    }
-    if (hasta.getTime() <= desde.getTime()) {
-      return NextResponse.json(
-        { error: 'El rango es inválido: "hasta" debe ser posterior a "desde"' },
-        { status: 400 },
-      )
-    }
-    if (Math.round((hasta.getTime() - desde.getTime()) / MS_POR_DIA) > MAX_RANGO_DIAS) {
-      return NextResponse.json(
-        { error: `El rango no puede superar ${MAX_RANGO_DIAS} días` },
-        { status: 400 },
-      )
-    }
+    const rango = validarRango(searchParams.get('desde'), searchParams.get('hasta'))
+    // Opcional: el período anterior, para comparar sin hacer otro pedido
+    const anterior = searchParams.has('anteriorDesde')
+      ? validarRango(searchParams.get('anteriorDesde'), searchParams.get('anteriorHasta'))
+      : null
+    const invalido = [rango, anterior].find((r) => r && 'error' in r)
+    if (invalido && 'error' in invalido) return NextResponse.json({ error: invalido.error }, { status: 400 })
 
     const territorioResult = parseOptionalUuid(searchParams.get('territorioId'))
     const gerenteResult = parseOptionalUuid(searchParams.get('gerenteId'))
@@ -66,15 +65,17 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Parámetros inválidos' }, { status: 400 })
     }
 
-    const data = await getEmbudo({
-      desde,
-      hasta,
+    const filtros = {
       territorioId: territorioResult.value,
       gerenteId: gerenteResult.value,
       vendedorId: vendedorResult.value,
-    })
+    }
+    const [data, dataAnterior] = await Promise.all([
+      getEmbudo({ ...(rango as Rango), ...filtros }),
+      anterior ? getEmbudo({ ...(anterior as Rango), ...filtros }) : undefined,
+    ])
 
-    return NextResponse.json({ data })
+    return NextResponse.json(dataAnterior ? { data, anterior: dataAnterior } : { data })
   } catch (err) {
     const { message, status } = toApiError(err)
     return NextResponse.json({ error: message }, { status })

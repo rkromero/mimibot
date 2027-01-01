@@ -114,7 +114,7 @@ function fecha(d: Date | string | null | undefined): string | null {
 }
 
 /** Última propuesta enviada (o aceptada) del lead, lista para el prompt. */
-async function propuestaEnviadaDelLead(leadId: string): Promise<(PropuestaParaBot & { updatedAt: Date }) | null> {
+export async function propuestaEnviadaDelLead(leadId: string): Promise<(PropuestaParaBot & { updatedAt: Date }) | null> {
   const filas = await db.query.propuestas.findMany({
     where: and(eq(propuestas.leadId, leadId), inArray(propuestas.estado, ['enviada', 'aceptada']), isNull(propuestas.deletedAt)),
     orderBy: [desc(propuestas.updatedAt)],

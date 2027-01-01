@@ -21,7 +21,8 @@ export async function GET(req: NextRequest) {
     if (!q.success) return NextResponse.json({ error: 'Período inválido' }, { status: 400 })
 
     const hasta = new Date(parseFechaAR(q.data.hasta).getTime() + 86_400_000)
-    return NextResponse.json({ data: await informeFuentes(parseFechaAR(noAntesDeFuentes(q.data.desde)), hasta) })
+    const desde = noAntesDeFuentes(q.data.desde)
+    return NextResponse.json({ data: await informeFuentes(parseFechaAR(desde), hasta, { desde, hasta: q.data.hasta }) })
   } catch (err) {
     const { message, status } = toApiError(err)
     return NextResponse.json({ error: message }, { status })

@@ -8,7 +8,7 @@
  * - `enviarAvisoMuestra`: sube la foto a Meta, manda la plantilla, deja el
  *   mensaje con la imagen en el chat y marca el lead como avisado.
  * - `marcarMuestraAvisadaSinEnviar`: "ya le avisé por otro lado".
- * - `listarMuestrasPendientesAviso`: lo que ve el popup / Mi día.
+ * - `listarMuestrasPendientesAviso`: lo que se ve en Hoy.
  */
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Session } from 'next-auth'

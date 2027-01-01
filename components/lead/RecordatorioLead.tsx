@@ -1,9 +1,11 @@
 'use client'
 
+import { refrescarLead } from '@/lib/leads/cache'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { CalendarClock, Check, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { claseAccion } from '@/lib/leads/acciones'
 import { todayStrAR, formatFechaAR } from '@/lib/dates'
 import { useToast } from '@/components/shared/ToastProvider'
 import {
@@ -19,7 +21,8 @@ type Props = {
   /** YYYY-MM-DD (viene con el lead de GET /api/leads/[id]) */
   recordatorioAt?: string | null
   recordatorioNota?: string | null
-  mobile?: boolean
+  /** Es lo que toca según la etapa */
+  principal?: boolean
 }
 
 const COLOR_BOTON = {
@@ -38,7 +41,7 @@ const inputClass = cn(
 // anota el día en que hay que volver a llamarlo y una nota. Si ya hay uno,
 // el botón muestra la fecha (rojo vencido, ámbar hoy, celeste próximo) y abre
 // el mismo modal para cambiarlo o darlo por hecho.
-export default function RecordatorioLeadButton({ leadId, recordatorioAt, recordatorioNota, mobile }: Props) {
+export default function RecordatorioLeadButton({ leadId, recordatorioAt, recordatorioNota, principal }: Props) {
   const [open, setOpen] = useState(false)
   const hoy = todayStrAR()
   const estado = recordatorioAt ? estadoRecordatorio(recordatorioAt, hoy) : null
@@ -53,14 +56,10 @@ export default function RecordatorioLeadButton({ leadId, recordatorioAt, recorda
             ? `Llamar el ${formatFechaAR(recordatorioAt)}${recordatorioNota ? ` · ${recordatorioNota}` : ''}`
             : 'Anotar cuándo volver a llamarlo'
         }
-        className={cn(
-          'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors',
-          estado ? COLOR_BOTON[estado] : 'border-border text-foreground hover:bg-accent',
-          mobile && 'min-h-[44px] flex-1 justify-center text-sm',
-        )}
+        className={cn(claseAccion(principal), estado && !principal && COLOR_BOTON[estado])}
       >
-        <CalendarClock size={13} />
-        {recordatorioAt ? etiquetaRecordatorio(recordatorioAt, hoy) : 'Recordar'}
+        <CalendarClock size={15} />
+        {recordatorioAt ? etiquetaRecordatorio(recordatorioAt, hoy) : 'Recordarme llamar'}
       </button>
       {open && (
         <RecordatorioModal
@@ -82,11 +81,8 @@ type ModalProps = {
 // Queries que muestran el recordatorio: panel, kanban, lista, inbox, popup y Mi día
 const QUERIES_A_REFRESCAR = (leadId: string) => [
   ['lead', leadId],
-  ['leads-col'],
-  ['leads-list'],
   ['inbox'],
-  ['recordatorios-hoy'],
-  ['dashboard-hoy'],
+  ['hoy'],
 ]
 
 function RecordatorioModal({ leadId, actual, onClose }: ModalProps) {
@@ -101,6 +97,7 @@ function RecordatorioModal({ leadId, actual, onClose }: ModalProps) {
     for (const queryKey of QUERIES_A_REFRESCAR(leadId)) {
       void queryClient.invalidateQueries({ queryKey })
     }
+    refrescarLead(queryClient, leadId)
   }
 
   async function guardar() {

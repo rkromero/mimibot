@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/db'
-import { leads, pipelineStages, activityLog, conversations, pedidos } from '@/db/schema'
+import { leads, pipelineStages, activityLog, conversations, pedidos, contacts, clientes } from '@/db/schema'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { updateLeadSchema } from '@/lib/validations/lead'
 import { canAccessLead } from '@/lib/authz'
@@ -171,6 +171,13 @@ export async function PATCH(
         action: parsed.data.botEnabled ? 'bot_enabled' : 'bot_disabled',
         metadata: {},
       })
+    }
+
+    if (parsed.data.email !== undefined) {
+      const email = parsed.data.email
+      await db.update(contacts).set({ email, updatedAt: new Date() }).where(eq(contacts.id, current.contactId))
+      // La ficha del cliente lo toma solo si no tenía uno propio
+      if (email) await db.update(clientes).set({ email }).where(and(eq(clientes.leadId, id), isNull(clientes.email)))
     }
 
     const [updated] = await db.update(leads).set(updates).where(eq(leads.id, id)).returning()

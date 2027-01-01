@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import ClientesBarChart from './ClientesBarChart'
 import ClientesCreadosLineChart from './ClientesCreadosLineChart'
-import type { AdminDashboardStats, Granularidad } from '@/lib/admin/dashboard.service'
+import { useKpisDashboard } from './consultas'
+import type { Granularidad } from '@/lib/admin/dashboard.service'
 
 interface Props {
   granularidad: Granularidad
@@ -24,28 +24,7 @@ function formatNumber(value: number): string {
 }
 
 export default function AdminKPISection({ granularidad, territorioId, gerenteId }: Props) {
-  const [stats, setStats] = useState<AdminDashboardStats | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    setLoading(true)
-    setError(null)
-    setStats(null)
-    const qs = new URLSearchParams({ granularidad })
-    if (territorioId) qs.set('territorioId', territorioId)
-    else if (gerenteId) qs.set('gerenteId', gerenteId)
-    fetch(`/api/admin/dashboard-kpis?${qs.toString()}`)
-      .then(async (r) => {
-        if (!r.ok) throw new Error('Error al cargar indicadores')
-        return (await r.json()) as { data: AdminDashboardStats }
-      })
-      .then((json) => setStats(json.data))
-      .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : 'Error al cargar indicadores'),
-      )
-      .finally(() => setLoading(false))
-  }, [granularidad, territorioId, gerenteId])
+  const { data: stats, isLoading: loading, error } = useKpisDashboard(granularidad, { territorioId, gerenteId })
 
   if (loading) {
     return (
@@ -65,7 +44,7 @@ export default function AdminKPISection({ granularidad, territorioId, gerenteId 
   if (error) {
     return (
       <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-        {error}
+        {error.message}
       </div>
     )
   }

@@ -6,7 +6,7 @@
  */
 import { and, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
 import { db } from '@/db'
-import { clientes, contacts, leads, pipelineStages } from '@/db/schema'
+import { clientes, contacts, conversations, leads, pipelineStages } from '@/db/schema'
 import { esRolVentas } from '@/lib/authz/roles'
 import type { SessionContext } from '@/lib/territorios/context'
 
@@ -60,6 +60,35 @@ export function condicionBusquedaCliente(texto: string): SQL | undefined {
   )
 }
 
+/** Condición sobre `leads` con `contacts` unido; undefined si no hay nada que buscar. */
+export function condicionBusquedaLead(texto: string): SQL | undefined {
+  return coincide(
+    texto,
+    [sql`${contacts.name}`, sql`${leads.empresa}`, sql`${contacts.email}`, sql`${contacts.phone}`, sql`${leads.cuit}`],
+    [sql`${contacts.phone}`, sql`${leads.cuit}`],
+  )
+}
+
+/**
+ * Condición del buscador del Inbox sobre `conversations` con lead, contacto y
+ * cliente unidos: por nombre, marca o teléfono, o por algo escrito en la charla.
+ */
+export function condicionBusquedaConversacion(texto: string): SQL | undefined {
+  const porPersona = coincide(
+    texto,
+    [
+      sql`${contacts.name}`, sql`${leads.empresa}`, sql`${contacts.phone}`,
+      sql`${clientes.nombre}`, sql`${clientes.apellido}`, sql`${clientes.empresa}`, sql`${clientes.telefono}`,
+    ],
+    [sql`${contacts.phone}`, sql`${clientes.telefono}`],
+  )
+  const frase = normalizarBusqueda(texto)
+  if (frase.length < 3) return porPersona
+  return or(porPersona, sql`EXISTS (
+    SELECT 1 FROM messages m WHERE m.conversation_id = ${conversations.id} AND ${textoSql([sql`m.body`])} LIKE ${patron(frase)}
+  )`)
+}
+
 export type LeadEncontrado = {
   id: string
   contactId: string
@@ -70,11 +99,7 @@ export type LeadEncontrado = {
 
 /** Leads del pipeline que coinciden y todavía no tienen ficha de cliente. */
 export async function buscarLeadsSinCliente(ctx: SessionContext, texto: string, limite: number): Promise<LeadEncontrado[]> {
-  const condicion = coincide(
-    texto,
-    [sql`${contacts.name}`, sql`${leads.empresa}`, sql`${contacts.email}`, sql`${contacts.phone}`, sql`${leads.cuit}`],
-    [sql`${contacts.phone}`, sql`${leads.cuit}`],
-  )
+  const condicion = condicionBusquedaLead(texto)
   if (!condicion) return []
 
   // Mismo alcance que el pipeline

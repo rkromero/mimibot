@@ -1,5 +1,6 @@
 'use client'
 
+import { refrescarPipeline } from '@/lib/leads/cache'
 import { useState, useTransition } from 'react'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -102,7 +103,7 @@ export default function CreateLeadModal({ stages, onClose }: Props) {
         toast.warning(`Lead creado, pero no se mandó la apertura: ${json.apertura.motivo ?? 'sin detalle'}`)
       }
 
-      void queryClient.invalidateQueries({ queryKey: ['leads'] })
+      refrescarPipeline(queryClient)
       onClose()
     })
   }

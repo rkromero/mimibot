@@ -28,6 +28,9 @@ const STAGES = [
 
 async function seed() {
   console.log('Seeding pipeline stages...')
+  // Base recién creada: las migraciones ya agregaron algunas etapas, sin orden.
+  // Con usuarios cargados no se toca, para respetar el orden que haya puesto cada uno.
+  const baseNueva = !(await db.query.users.findFirst())
   for (const stage of STAGES) {
     const existing = await db.query.pipelineStages.findFirst({
       where: eq(pipelineStages.slug, stage.slug),
@@ -36,6 +39,7 @@ async function seed() {
       await db.insert(pipelineStages).values(stage)
       console.log(`  + ${stage.name}`)
     } else {
+      if (baseNueva) await db.update(pipelineStages).set({ position: stage.position }).where(eq(pipelineStages.slug, stage.slug))
       console.log(`  ~ exists: ${stage.name}`)
     }
   }

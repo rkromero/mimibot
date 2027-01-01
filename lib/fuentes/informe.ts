@@ -5,6 +5,9 @@
  */
 import { sql } from 'drizzle-orm'
 import { db } from '@/db'
+import { gastoPublicidad } from '@/db/schema'
+import { todayStrAR } from '@/lib/dates'
+import { gastoDelPeriodo, type GastoMes } from './gasto'
 import { CANALES } from '@/lib/leads/canal'
 import { ESTADOS_VENTA } from '@/lib/tablero/consultas'
 
@@ -18,23 +21,31 @@ export type FilaFuente = {
   muestras: number
   compraron: number
   vendido: number
+  /** Gastado en el período; null si el canal no es pago o no se cargó */
+  gasto: number | null
 }
-export type InformeFuentes = { fuentes: FilaFuente[]; campanias: FilaFuente[] }
+export type InformeFuentes = { fuentes: FilaFuente[]; campanias: FilaFuente[]; gastos: GastoMes[] }
 
-type FilaSql = Record<keyof FilaFuente, unknown>
+type FilaSql = Record<Exclude<keyof FilaFuente, 'gasto'>, unknown>
 
 const lista = (valores: readonly string[]) => sql.join(valores.map((v) => sql`${v}`), sql`, `)
 
-export async function informeFuentes(desde: Date, hasta: Date): Promise<InformeFuentes> {
+/** De dónde vino el lead `l`, con un nombre para los que no se pudieron identificar. */
+export const fuenteLeadSql = () => sql`CASE
+  WHEN l.custom_fields->>'canal_origen' IN (${lista(CANALES)}) THEN l.custom_fields->>'canal_origen'
+  WHEN l.source = 'whatsapp' THEN 'WhatsApp sin identificar'
+  WHEN l.source = 'manual' THEN 'Cargado a mano'
+  ELSE 'Web sin identificar'
+END`
+
+/** `periodo` son los mismos límites de desde/hasta en días (YYYY-MM-DD, inclusive), para repartir el gasto. */
+export async function informeFuentes(desde: Date, hasta: Date, periodo: { desde: string; hasta: string }): Promise<InformeFuentes> {
+  const gastos = (await db.select().from(gastoPublicidad)).map((g) => ({ mes: g.mes, canal: g.canal, monto: Number(g.monto) }))
+  const gastoCanal = gastoDelPeriodo(gastos, periodo.desde, periodo.hasta, todayStrAR())
   const filas = await db.execute<FilaSql>(sql`
     WITH base AS (
       SELECT
-        CASE
-          WHEN l.custom_fields->>'canal_origen' IN (${lista(CANALES)}) THEN l.custom_fields->>'canal_origen'
-          WHEN l.source = 'whatsapp' THEN 'WhatsApp sin identificar'
-          WHEN l.source = 'manual' THEN 'Cargado a mano'
-          ELSE 'Web sin identificar'
-        END AS fuente,
+        ${fuenteLeadSql()} AS fuente,
         COALESCE(l.custom_fields->>'utm_campaign', '') AS campania,
         COALESCE(l.custom_fields->>'utm_content', l.custom_fields->>'anuncio_titulo', l.custom_fields->>'anuncio_id', '') AS anuncio,
         COALESCE(l.bot_grado, l.custom_fields->>'lead_grade') IN ('A', 'B') AS bueno,
@@ -80,9 +91,18 @@ export async function informeFuentes(desde: Date, hasta: Date): Promise<InformeF
     muestras: Number(f.muestras),
     compraron: Number(f.compraron),
     vendido: Number(f.vendido),
+    gasto: f.campania === null ? gastoCanal[String(f.fuente)] ?? null : null,
   }))
+  const fuentes: FilaFuente[] = todas.filter((f) => f.campania === null)
+  // Un canal con gasto y sin ningún lead identificado también se muestra: esa plata salió igual
+  for (const [fuente, gasto] of Object.entries(gastoCanal)) {
+    if (gasto > 0 && !fuentes.some((f) => f.fuente === fuente)) {
+      fuentes.push({ fuente, campania: null, anuncio: null, leads: 0, buenos: 0, reuniones: 0, muestras: 0, compraron: 0, vendido: 0, gasto })
+    }
+  }
   return {
-    fuentes: todas.filter((f) => f.campania === null),
+    fuentes,
     campanias: todas.filter((f) => f.campania || f.anuncio).slice(0, 100),
+    gastos,
   }
 }
