@@ -42,7 +42,7 @@ export default function BotToggle({ leadId, botEnabled }: { leadId: string; botE
       onClick={toggle}
       aria-pressed={localEnabled}
       className={cn(
-        'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-colors min-h-[44px]',
+        'flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-colors min-h-[44px] md:min-h-[32px]',
         localEnabled ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground',
       )}
     >

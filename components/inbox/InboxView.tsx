@@ -210,7 +210,6 @@ export default function InboxView({ user }: Props) {
                 mobileMode
               />
             </div>
-            <div className="shrink-0" style={{ height: 'calc(3.5rem + env(safe-area-inset-bottom, 0px))' }} aria-hidden="true" />
           </div>
         </div>
       )}

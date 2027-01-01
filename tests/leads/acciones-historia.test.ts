@@ -40,3 +40,8 @@ describe('historia del lead', () => {
     expect(r.map((x) => x.id)).toEqual(['2', '3', '4'])
   })
 })
+
+it('no muestra avisos internos sin texto', () => {
+  const fila = { id: 'a', action: 'note_added', metadata: { sistema: true, nivel: 1 }, createdAt: new Date(), quien: null }
+  expect(eventoDeActividad(fila, { etapas: new Map(), personas: new Map() })).toBeNull()
+})

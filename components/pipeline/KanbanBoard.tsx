@@ -35,6 +35,7 @@ import LeadPanel from '@/components/lead/LeadPanel'
 import type { PipelineStage, LeadWithContact } from '@/types/db'
 import type { Session } from 'next-auth'
 import { cn } from '@/lib/utils'
+import { useEsMobile } from '@/lib/ui/use-es-mobile'
 import type { LeadFilters } from '@/lib/validations/lead'
 import { Plus, LayoutGrid, List, Upload } from 'lucide-react'
 import ChipFilter from '@/components/shared/ChipFilter'
@@ -55,9 +56,11 @@ export default function KanbanBoard({ stages, user }: Props) {
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null)
   const [showCreate, setShowCreate] = useState(false)
   const [showImport, setShowImport] = useState(false)
-  const [view, setView] = useState<'board' | 'list'>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 'list' : 'board',
-  )
+  // Mientras nadie elija: lista en el celular y tablero en la compu. En el primer
+  // render todavía no se sabe el ancho (null) y no se pinta ni se pide ninguna.
+  const esMobile = useEsMobile()
+  const [vistaElegida, setView] = useState<'board' | 'list' | null>(null)
+  const view = vistaElegida ?? (esMobile === null ? null : esMobile ? 'list' : 'board')
   // /pipeline?recordatorio=hoy (accesos guardados) abre
   // el tablero ya filtrado por "Para llamar hoy"; ?muestra=sin_avisar por
   // "Muestras sin avisar"
@@ -283,7 +286,7 @@ export default function KanbanBoard({ stages, user }: Props) {
       </div>
       <PipelineFilters user={user} filters={filters} onChange={setFilters} />
 
-      {view === 'list' ? (
+      {view === null ? <div className="flex-1" /> : view === 'list' ? (
         <>
           <div className="px-4 py-2 border-b border-border">
             <ChipFilter

@@ -40,7 +40,7 @@ export function eventoDeActividad(a: FilaActividad, n: Nombres): EventoHistoria 
       return { ...base, tipo: 'sistema', titulo: persona ? `Asignado a ${persona}` : 'Asignado' }
     }
     case 'unassigned': return { ...base, tipo: 'sistema', titulo: 'Quedó sin asignar' }
-    case 'note_added': return { ...base, tipo: m['sistema'] ? 'sistema' : 'nota', titulo: texto(m, 'texto') ?? 'Nota' }
+    case 'note_added': return m['sistema'] && !texto(m, 'texto') ? null : { ...base, tipo: m['sistema'] ? 'sistema' : 'nota', titulo: texto(m, 'texto') ?? 'Nota' }
     case 'bot_handoff': return { ...base, tipo: 'sistema', titulo: 'El bot lo pasó a una persona' }
     case 'bot_enabled': return { ...base, tipo: 'sistema', titulo: 'Se prendió el bot' }
     case 'bot_disabled': return { ...base, tipo: 'sistema', titulo: 'Se apagó el bot' }

@@ -352,8 +352,8 @@ export default function LeadPanel({
               <ShoppingBag size={14} className="text-muted-foreground" />
               <span className="text-sm font-medium text-foreground truncate">Conversación</span>
               <div className="ml-auto flex items-center gap-2 shrink-0">
-                {botonPedido(false)}
-                {effectiveConvId && <BotonRespuestasRapidas abierto={rrAbierto} onClick={toggleRr} />}
+                {botonPedido(embedded, embedded ? 'h-8' : undefined)}
+                {effectiveConvId && !(embedded && rrAbierto) && <BotonRespuestasRapidas abierto={rrAbierto} onClick={toggleRr} />}
               </div>
             </div>
             {effectiveConvId ? (
@@ -461,8 +461,8 @@ export default function LeadPanel({
               </span>
             )}
             <div className="ml-auto flex items-center gap-2 shrink-0">
-              {botonPedido(false)}
-              {effectiveConvId && !enMails && <BotonRespuestasRapidas abierto={rrAbierto} onClick={toggleRr} />}
+              {botonPedido(embedded, embedded ? 'h-8' : undefined)}
+              {effectiveConvId && !enMails && !(embedded && rrAbierto) && <BotonRespuestasRapidas abierto={rrAbierto} onClick={toggleRr} />}
             </div>
           </div>
 
