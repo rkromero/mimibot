@@ -1,5 +1,6 @@
 'use client'
 
+import { refrescarPipeline } from '@/lib/leads/cache'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
@@ -58,8 +59,7 @@ export default function AsignarLeadsBar({ seleccionados, onLimpiar }: Props) {
           ? `${r.asignados} leads quedaron sin asignar${extra}`
           : `${r.asignados} leads asignados a ${nombre}${extra}`,
       )
-      void queryClient.invalidateQueries({ queryKey: ['leads-list'] })
-      void queryClient.invalidateQueries({ queryKey: ['leads-col'] })
+      refrescarPipeline(queryClient)
       void queryClient.invalidateQueries({ queryKey: ['inbox'] })
       void queryClient.invalidateQueries({ queryKey: ['lead'] })
       setDestino('')

@@ -8,7 +8,6 @@ import type { Session } from 'next-auth'
 import { cn } from '@/lib/utils'
 import { todayStrAR } from '@/lib/dates'
 import { claveRecompraPopupVisto, OPCIONES_POSPONER, textoRecompra, type AvisoRecompra } from '@/lib/clientes/recompra'
-import { useTurnoPopup } from '@/lib/ui/turno-popup'
 import { useToast } from '@/components/shared/ToastProvider'
 import LeadPanel from '@/components/lead/LeadPanel'
 import CreatePedidoModal from '@/components/crm/pedidos/CreatePedidoModal'
@@ -86,11 +85,10 @@ export default function RecompraPopup({ user }: { user: Session['user'] }) {
 
   const ocupado = !!leadAbierto || !!pedidoPara
   const hayAviso = habilitado && !visto && items.length > 0
-  const esSuTurno = useTurnoPopup('recompra', 3, hayAviso || ocupado)
 
   return (
     <>
-      {hayAviso && esSuTurno && !ocupado && (
+      {hayAviso && !ocupado && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={cerrar}>
           <div
             className="w-full max-w-lg rounded-xl border border-border bg-card shadow-xl flex flex-col max-h-[85dvh]"

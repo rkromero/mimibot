@@ -1,61 +1,35 @@
 'use client'
 
-import { useInfiniteQuery } from '@tanstack/react-query'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import LeadCard from './LeadCard'
 import ColumnaCerradaStat from './ColumnaCerradaStat'
-import type { PipelineStage, LeadWithContact } from '@/types/db'
+import type { PipelineStage } from '@/types/db'
 import type { LeadFilters } from '@/lib/validations/lead'
 import { cn } from '@/lib/utils'
 import { montoCorto } from '@/lib/leads/monto-corto'
-import { paramsDeFiltros } from './useLeadsCerrados'
-
-export type ColumnPage = {
-  data: LeadWithContact[]
-  hasMore: boolean
-  total: number
-  /** Suma de la última propuesta de cada lead de la etapa */
-  monto: number
-  nextCursor: string | null
-}
+import { useColumna } from './useLeads'
 
 type Props = {
   stage: PipelineStage
   filters: LeadFilters
   onLeadClick: (id: string) => void
   isTargetColumn?: boolean
+  /** Leads y plata en propuestas de la etapa; undefined mientras carga */
+  totales?: { total: number; monto: number }
 }
 
-export default function KanbanColumn({ stage, filters, onLeadClick, isTargetColumn }: Props) {
+export default function KanbanColumn({ stage, filters, onLeadClick, isTargetColumn, totales }: Props) {
   const { setNodeRef, isOver } = useDroppable({
     id: stage.id,
     data: { type: 'column', stageId: stage.id },
   })
 
-  const filtersKey = JSON.stringify(filters)
-
-  const query = useInfiniteQuery<ColumnPage>({
-    queryKey: ['leads-col', stage.id, filtersKey],
-    queryFn: async ({ pageParam }) => {
-      const params = paramsDeFiltros(filters)
-      params.set('stageId', stage.id)
-      // Las cerradas no muestran tarjetas: alcanza con el total
-      params.set('limit', stage.isTerminal ? '1' : '20')
-      if (typeof pageParam === 'string') params.set('cursor', pageParam)
-      const res = await fetch(`/api/leads?${params.toString()}`)
-      if (!res.ok) throw new Error('Error al cargar leads')
-      return res.json() as Promise<ColumnPage>
-    },
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    staleTime: 30_000,
-    refetchOnWindowFocus: false,
-  })
-
+  // Las cerradas no muestran tarjetas: alcanza con el total
+  const query = useColumna(stage.id, filters, !stage.isTerminal)
   const leads = query.data?.pages.flatMap((p) => p.data) ?? []
-  const total = query.data?.pages[0]?.total ?? 0
-  const monto = query.data?.pages[0]?.monto ?? 0
+  const total = totales?.total ?? leads.length
+  const monto = totales?.monto ?? 0
 
   return (
     <div
@@ -72,7 +46,7 @@ export default function KanbanColumn({ stage, filters, onLeadClick, isTargetColu
           <span className="text-sm font-medium text-foreground truncate">{stage.name}</span>
         </div>
         <span className="flex items-baseline gap-2 shrink-0 text-xs text-muted-foreground tabular-nums">
-          {query.isLoading ? '...' : total}
+          {totales ? total : '...'}
           {monto > 0 && <span className="text-sm font-semibold text-foreground" title="En propuestas enviadas">{montoCorto(monto)}</span>}
         </span>
       </div>

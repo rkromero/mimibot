@@ -1,5 +1,6 @@
 'use client'
 
+import { refrescarLead } from '@/lib/leads/cache'
 import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -53,8 +54,7 @@ export default function LeadCard({ lead, onClick, isDragging }: Props) {
         return
       }
       setShowConfirm(false)
-      void queryClient.invalidateQueries({ queryKey: ['leads-col'] })
-      void queryClient.invalidateQueries({ queryKey: ['leads-list'] })
+      refrescarLead(queryClient, lead.id)
     } catch {
       setDeleteError('Error de red. Intenta de nuevo.')
       setIsDeleting(false)

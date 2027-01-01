@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/db'
 import { messages, enviosMasivos } from '@/db/schema'
-import { eq, asc, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { toApiError } from '@/lib/errors'
 import { canAccessConversacion } from '@/lib/authz/conversaciones'
 import { validateUuidParam } from '@/lib/api/validate-params'
+
+const POR_PAGINA = 50
 
 const addNoteSchema = z.object({
   body: z.string().min(1).max(4000),
@@ -15,7 +17,7 @@ const addNoteSchema = z.object({
 })
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
@@ -29,14 +31,36 @@ export async function GET(
     // Conversación de lead o de cliente: la autorización sigue al dueño.
     await canAccessConversacion(session.user, id)
 
-    const msgs = await db.query.messages.findMany({
-      where: eq(messages.conversationId, id),
-      orderBy: [asc(messages.sentAt)],
-      with: {
-        attachments: true,
-        sender: { columns: { id: true, name: true, avatarColor: true } },
-      },
+    // De a 50, del más nuevo para atrás: `antes` es el último mensaje que ya se tiene
+    const antesDe = req.nextUrl.searchParams.get('antes')
+    const invalidoAntes = antesDe ? validateUuidParam(antesDe) : null
+    if (invalidoAntes) return invalidoAntes
+    const con = {
+      attachments: true,
+      sender: { columns: { id: true, name: true, avatarColor: true } },
+    } as const
+    const filas = await db.query.messages.findMany({
+      where: and(
+        eq(messages.conversationId, id),
+        antesDe
+          ? sql`(${messages.sentAt}, ${messages.id}) < (SELECT m.sent_at, m.id FROM messages m WHERE m.id = ${antesDe}::uuid)`
+          : undefined,
+      ),
+      orderBy: [desc(messages.sentAt), desc(messages.id)],
+      limit: POR_PAGINA + 1,
+      with: con,
     })
+    const msgs = filas.slice(0, POR_PAGINA).reverse()
+
+    // Los mensajes citados que no entraron en esta página, para mostrar qué se citó
+    const citadosIds = [...new Set(msgs.map((m) => m.waContextId).filter((x): x is string => !!x))]
+      .filter((wa) => !msgs.some((m) => m.waMessageId === wa))
+    const citados = citadosIds.length > 0
+      ? await db.query.messages.findMany({
+          where: and(eq(messages.conversationId, id), inArray(messages.waMessageId, citadosIds)),
+          with: con,
+        })
+      : []
 
     // Mensajes que salieron de un envío masivo: se marcan con el nombre del envío
     const envioIds = [...new Set(msgs.map((m) => m.envioMasivoId).filter((x): x is string => !!x))]
@@ -49,7 +73,7 @@ export async function GET(
       envioMasivo: m.envioMasivoId ? { id: m.envioMasivoId, nombre: nombrePorEnvio.get(m.envioMasivoId) ?? 'Envío masivo' } : null,
     }))
 
-    return NextResponse.json({ data })
+    return NextResponse.json({ data, citados, hayMas: filas.length > POR_PAGINA })
   } catch (err) {
     const { message, status } = toApiError(err)
     return NextResponse.json({ error: message }, { status })

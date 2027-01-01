@@ -14,7 +14,6 @@ import {
   etiquetaRecordatorio,
   textoRecordatorio,
   textoRecordatorioCumplido,
-  clavePopupVisto,
 } from '@/lib/leads/recordatorio'
 
 const HOY = '2026-09-02'
@@ -100,13 +99,5 @@ describe('textos de la actividad del lead', () => {
     expect(textoRecordatorioCumplido('2026-11-03', 'Arrancan en noviembre'))
       .toBe('Recordatorio cumplido (03/11/2026: Arrancan en noviembre)')
     expect(textoRecordatorioCumplido('2026-11-03', null)).toBe('Recordatorio cumplido (03/11/2026)')
-  })
-})
-
-describe('clavePopupVisto', () => {
-  it('es por usuario y por día', () => {
-    expect(clavePopupVisto('u1', HOY)).toBe('recordatorios-popup-visto:u1:2026-09-02')
-    expect(clavePopupVisto('u1', '2026-09-03')).not.toBe(clavePopupVisto('u1', HOY))
-    expect(clavePopupVisto('u2', HOY)).not.toBe(clavePopupVisto('u1', HOY))
   })
 })

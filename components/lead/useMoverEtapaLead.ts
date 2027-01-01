@@ -1,5 +1,6 @@
 'use client'
 
+import { refrescarLead } from '@/lib/leads/cache'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useToast } from '@/components/shared/ToastProvider'
@@ -52,8 +53,7 @@ export function useMoverEtapaLead(leadId: string) {
       toast.success(`Lead movido a "${destino?.name ?? 'la nueva etapa'}"`)
       void queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
       void queryClient.invalidateQueries({ queryKey: ['inbox'] })
-      void queryClient.invalidateQueries({ queryKey: ['leads-col'] })
-      void queryClient.invalidateQueries({ queryKey: ['leads-list'] })
+      refrescarLead(queryClient, leadId)
       if (destino?.isTerminal) void queryClient.invalidateQueries({ queryKey: ['pipeline-stats'] })
       return true
     } catch {

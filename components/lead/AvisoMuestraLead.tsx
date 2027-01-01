@@ -1,10 +1,12 @@
 'use client'
 
+import { refrescarLead } from '@/lib/leads/cache'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, ExternalLink, Send, Truck, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { claseAccion } from '@/lib/leads/acciones'
 import { formatFechaInstanteAR } from '@/lib/dates'
 import { useToast } from '@/components/shared/ToastProvider'
 import { esperaAvisoMuestra, type EstadoAvisoMuestra } from '@/lib/leads/muestra-aviso'
@@ -13,7 +15,8 @@ type Props = {
   leadId: string
   /** Campos del lead (vienen con GET /api/leads/[id]) */
   aviso: EstadoAvisoMuestra | null | undefined
-  mobile?: boolean
+  /** Es lo que toca hacer ahora */
+  principal?: boolean
 }
 
 type Preview = {
@@ -30,12 +33,9 @@ type Preview = {
 // Queries que muestran el estado del aviso o el chat
 const QUERIES_A_REFRESCAR = (leadId: string) => [
   ['lead', leadId],
-  ['leads-col'],
-  ['leads-list'],
   ['inbox'],
   ['messages'],
-  ['muestras-sin-avisar'],
-  ['dashboard-hoy'],
+  ['hoy'],
 ]
 
 /**
@@ -43,7 +43,7 @@ const QUERIES_A_REFRESCAR = (leadId: string) => [
  * aprobada con la foto de la guía de envío en el encabezado (sirve fuera de
  * la ventana de 24 hs). Cuando ya se avisó, muestra la fecha.
  */
-export default function AvisoMuestraButton({ leadId, aviso, mobile }: Props) {
+export default function AvisoMuestraButton({ leadId, aviso, principal }: Props) {
   const [open, setOpen] = useState(false)
   if (!aviso?.muestraEntregadaAt) return null
   const pendiente = esperaAvisoMuestra(aviso)
@@ -58,15 +58,9 @@ export default function AvisoMuestraButton({ leadId, aviso, mobile }: Props) {
             ? 'Mandarle al cliente la plantilla con la guía de envío de la muestra'
             : `Aviso de muestra enviado el ${formatFechaInstanteAR(aviso.muestraAvisadaAt!)}`
         }
-        className={cn(
-          'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors',
-          pendiente
-            ? 'border-purple-500 bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-900/30 dark:text-purple-300 dark:hover:bg-purple-900/50'
-            : 'border-border text-muted-foreground hover:bg-accent',
-          mobile && 'min-h-[44px] flex-1 justify-center text-sm',
-        )}
+        className={claseAccion(principal)}
       >
-        {pendiente ? <Truck size={13} /> : <Check size={13} />}
+        {pendiente ? <Truck size={15} /> : <Check size={15} />}
         {pendiente ? 'Avisar que salió la muestra' : `Muestra avisada ${formatFechaInstanteAR(aviso.muestraAvisadaAt!, true)}`}
       </button>
       {open && <AvisoMuestraModal leadId={leadId} onClose={() => setOpen(false)} />}
@@ -118,6 +112,7 @@ function AvisoMuestraModal({ leadId, onClose }: { leadId: string; onClose: () =>
     for (const queryKey of QUERIES_A_REFRESCAR(leadId)) {
       void queryClient.invalidateQueries({ queryKey })
     }
+    refrescarLead(queryClient, leadId)
   }
 
   async function enviar(soloMarcar: boolean, reenviar = false) {

@@ -59,7 +59,7 @@ export function leadTienePendientes(lead: LeadParaResumen, hoy = todayStrAR()): 
   return esperandoUltimoSeguimiento(lead)
 }
 
-function esperandoUltimoSeguimiento(lead: LeadParaResumen): boolean {
+export function esperandoUltimoSeguimiento(lead: Pick<LeadParaResumen, 'followUpReason' | 'followUpStatus' | 'nextFollowUpAt'>): boolean {
   return lead.followUpReason === REASON_ULTIMO_SEGUIMIENTO && lead.followUpStatus === 'pending' && !!lead.nextFollowUpAt
 }
 

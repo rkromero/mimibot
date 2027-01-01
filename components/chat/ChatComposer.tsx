@@ -1,5 +1,6 @@
 'use client'
 
+import { refrescarLead } from '@/lib/leads/cache'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { Send, Paperclip, AlertCircle, Clock, Sparkles } from 'lucide-react'
@@ -288,8 +289,7 @@ export default function ChatComposer({ conversationId, leadId, variables = {} }:
       if (data.ultimoSeguimiento) {
         // Cambió el estado del lead (cierre programado): refrescar panel y kanban
         if (leadId) void queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
-        void queryClient.invalidateQueries({ queryKey: ['leads-col'] })
-        void queryClient.invalidateQueries({ queryKey: ['leads-list'] })
+        if (leadId) refrescarLead(queryClient, leadId)
         setCierreUltimoSeguimiento(data.data?.cierraEl ?? null)
         setTimeout(() => setCierreUltimoSeguimiento(null), 10000)
         return

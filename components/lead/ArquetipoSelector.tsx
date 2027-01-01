@@ -1,5 +1,6 @@
 'use client'
 
+import { refrescarLead } from '@/lib/leads/cache'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ARQUETIPOS, CODIGOS_ARQUETIPO, arquetipoDeCampos } from '@/lib/leads/arquetipo'
@@ -25,8 +26,7 @@ export default function ArquetipoSelector({ leadId, campos, mobile }: Props) {
       })
       if (!res.ok) throw new Error()
       await queryClient.invalidateQueries({ queryKey: ['lead', leadId] })
-      void queryClient.invalidateQueries({ queryKey: ['leads-col'] })
-      void queryClient.invalidateQueries({ queryKey: ['leads-list'] })
+      refrescarLead(queryClient, leadId)
     } catch {
       setError(true)
     } finally {

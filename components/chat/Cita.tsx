@@ -9,16 +9,14 @@ import type { MessageWithAttachments } from '@/types/db'
  */
 export function CitaEnMensaje({
   citado,
-  isOutbound,
   onIr,
 }: {
   citado: MessageWithAttachments | null
-  isOutbound: boolean
   onIr: () => void
 }) {
   const clase = cn(
     'block w-full text-left mb-1.5 px-2 py-1 rounded border-l-2 text-xs',
-    isOutbound ? 'bg-white/15 border-white/70' : 'bg-black/5 dark:bg-white/10 border-primary',
+    'bg-black/5 dark:bg-white/10 border-zinc-400 dark:border-zinc-500',
   )
   if (!citado) return <span className={cn(clase, 'italic opacity-80')}>Mensaje citado no disponible</span>
   return (

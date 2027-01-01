@@ -1,5 +1,6 @@
 'use client'
 
+import { refrescarLead } from '@/lib/leads/cache'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSession } from 'next-auth/react'
@@ -8,10 +9,6 @@ import { cn } from '@/lib/utils'
 import { formatFechaAR, formatFechaInstanteAR } from '@/lib/dates'
 import ConfirmDeleteModal from '@/components/shared/ConfirmDeleteModal'
 import { useToast } from '@/components/shared/ToastProvider'
-import AgendarLlamadaButton from './AgendarLlamadaButton'
-import RecordatorioLeadButton from './RecordatorioLead'
-import UltimoSeguimientoButton, { type SeguimientoLead } from './UltimoSeguimientoLead'
-import type { PipelineStage } from '@/types/db'
 
 type Packaging = 'cristal' | 'personalizado'
 
@@ -104,59 +101,6 @@ function fmt(n: number): string {
 // @react-pdf/renderer al bundle del cliente)
 function numeroPropuestaFmt(n: number): string {
   return `PROP-${String(n).padStart(5, '0')}`
-}
-
-// Barra de acciones del lead: botón "Cotizar" (+ modal) y, a su derecha, el
-// botón verde "Agendar llamada" (mueve el lead a la etapa "Llamada"),
-// "Recordar" (día en que hay que volver a llamarlo) y "Último seguimiento"
-// (plantilla + cierre automático si no responde).
-// Única definición del JSX: se instancia tanto en la columna izquierda de la
-// vista desktop como en la barra superior de mobile.
-export default function CotizadorLead({
-  leadId,
-  stage,
-  recordatorioAt,
-  recordatorioNota,
-  seguimiento,
-  mobile,
-}: {
-  leadId: string
-  /** Etapa actual del lead (para el botón "Agendar llamada") */
-  stage?: PipelineStage | null
-  /** Recordatorio de llamada vigente (para el botón "Recordar") */
-  recordatorioAt?: string | null
-  recordatorioNota?: string | null
-  /** Estado del seguimiento (para el botón "Último seguimiento") */
-  seguimiento?: SeguimientoLead | null
-  mobile?: boolean
-}) {
-  const [showModal, setShowModal] = useState(false)
-
-  return (
-    <>
-      <div className={cn('flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-border', mobile && 'shrink-0')}>
-        <button
-          onClick={() => setShowModal(true)}
-          className={cn(
-            'inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border border-border text-foreground hover:bg-accent transition-colors',
-            mobile && 'min-h-[44px] flex-1 justify-center text-sm',
-          )}
-        >
-          <Calculator size={13} />
-          Cotizar
-        </button>
-        <AgendarLlamadaButton leadId={leadId} stage={stage} mobile={mobile} />
-        <RecordatorioLeadButton
-          leadId={leadId}
-          recordatorioAt={recordatorioAt}
-          recordatorioNota={recordatorioNota}
-          mobile={mobile}
-        />
-        <UltimoSeguimientoButton leadId={leadId} seguimiento={seguimiento} mobile={mobile} />
-      </div>
-      {showModal && <CotizarModal destino={{ tipo: 'lead', id: leadId }} onClose={() => setShowModal(false)} />}
-    </>
-  )
 }
 
 export function CotizarModal({
@@ -467,8 +411,7 @@ export function PropuestasList({ destino, mobile }: { destino: DestinoPropuesta;
       // El lead pasa a "Propuesta enviada": refrescar panel y kanban
       if (destino.tipo === 'lead') {
         void queryClient.invalidateQueries({ queryKey: ['lead', destino.id] })
-        void queryClient.invalidateQueries({ queryKey: ['leads-list'] })
-        void queryClient.invalidateQueries({ queryKey: ['leads-col'] })
+        refrescarLead(queryClient, destino.id)
         void queryClient.invalidateQueries({ queryKey: ['pipeline-stats'] })
       }
       toast.success(

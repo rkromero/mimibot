@@ -10,7 +10,6 @@ import {
   formatoHeaderParaMime,
   nombreArchivoGuia,
   numeroPedidoCorto,
-  claveMuestrasPopupVisto,
 } from '@/lib/leads/muestra-aviso'
 
 describe('esperaAvisoMuestra', () => {
@@ -67,11 +66,5 @@ describe('nombreArchivoGuia / numeroPedidoCorto', () => {
     expect(numeroPedidoCorto('aaaaaaaa-0000-0000-0000-0000abcd1234')).toBe('ABCD1234')
     expect(nombreArchivoGuia('aaaaaaaa-0000-0000-0000-0000abcd1234', 'image/jpeg')).toBe('guia-envio-ABCD1234.jpg')
     expect(nombreArchivoGuia('aaaaaaaa-0000-0000-0000-0000abcd1234', 'application/pdf')).toBe('guia-envio-ABCD1234.pdf')
-  })
-})
-
-describe('claveMuestrasPopupVisto', () => {
-  it('es por usuario', () => {
-    expect(claveMuestrasPopupVisto('u1')).toBe('muestras-sin-avisar:u1')
   })
 })

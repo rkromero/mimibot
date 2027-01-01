@@ -2,11 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { db } from '@/db'
 import { conversations, leads, contacts, clientes, users } from '@/db/schema'
-import { eq, and, desc, sql } from 'drizzle-orm'
+import { eq, and, desc, or, sql, type SQL } from 'drizzle-orm'
 import { toApiError } from '@/lib/errors'
 import { getSessionContext } from '@/lib/territorios/context'
 import { parsePagination } from '@/lib/api/pagination'
 import { esRolVentas } from '@/lib/authz/roles'
+import { condicionBusquedaConversacion } from '@/lib/clientes/busqueda'
+
+const esUuid = (v: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v)
 
 // CASE expression for the effective owner of a conversation:
 // - client conversations → clientes.asignado_a
@@ -44,45 +47,60 @@ export async function GET(req: NextRequest) {
       )
     )`
 
-    const filterConditions: ReturnType<typeof sql>[] = []
+    const esVentas = esRolVentas(session.user.role)
+    const mios = sql`${effectiveOwner} = ${session.user.id}::uuid`
+    const ctx = session.user.role === 'gerente' ? await getSessionContext(session.user) : null
+    const deIds = (ids: string[]) => (ids.length === 0
+      ? sql`false`
+      : sql`${effectiveOwner} = ANY(ARRAY[${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)}])`)
 
-    const isRestrictedRole = esRolVentas(session.user.role)
-
-    if (filter === 'mine' || (filter === 'unassigned' && isRestrictedRole)) {
-      // vendedor/agent never see unassigned — clamp to their own conversations
-      filterConditions.push(
-        sql`(CASE WHEN ${conversations.clienteId} IS NOT NULL THEN ${clientes.asignadoA} ELSE ${leads.assignedTo} END) = ${session.user.id}::uuid`,
-      )
-    } else if (filter === 'unassigned') {
-      filterConditions.push(
-        sql`(CASE WHEN ${conversations.clienteId} IS NOT NULL THEN ${clientes.asignadoA} ELSE ${leads.assignedTo} END) IS NULL`,
-      )
-    } else if (filter === 'all') {
-      if (isRestrictedRole) {
-        filterConditions.push(
-          sql`(CASE WHEN ${conversations.clienteId} IS NOT NULL THEN ${clientes.asignadoA} ELSE ${leads.assignedTo} END) = ${session.user.id}::uuid`,
-        )
-      } else if (session.user.role === 'gerente') {
-        const ctx = await getSessionContext(session.user)
-        if (ctx.agentesVisibles.length === 0) {
-          return NextResponse.json({ data: [], page: 1, limit, total: 0, totalPages: 1 })
-        }
-        const targetIds = filterVendedorId && ctx.agentesVisibles.includes(filterVendedorId)
-          ? [filterVendedorId]
-          : ctx.agentesVisibles
-        filterConditions.push(
-          sql`(CASE WHEN ${conversations.clienteId} IS NOT NULL THEN ${clientes.asignadoA} ELSE ${leads.assignedTo} END) = ANY(ARRAY[${sql.join(targetIds.map((id) => sql`${id}::uuid`), sql`, `)}])`,
-        )
-      } else if (session.user.role === 'admin' && filterVendedorId) {
-        filterConditions.push(
-          sql`(CASE WHEN ${conversations.clienteId} IS NOT NULL THEN ${clientes.asignadoA} ELSE ${leads.assignedTo} END) = ${filterVendedorId}::uuid`,
-        )
-      }
+    /** Qué conversaciones entran en cada pestaña. Ventas ve siempre solo lo suyo. */
+    function condicionPestana(pestana: string): SQL | undefined {
+      if (pestana === 'mine' || esVentas) return mios
+      if (pestana === 'unassigned') return sql`${effectiveOwner} IS NULL`
+      if (ctx) return deIds(filterVendedorId && ctx.agentesVisibles.includes(filterVendedorId) ? [filterVendedorId] : ctx.agentesVisibles)
+      return session!.user.role === 'admin' && filterVendedorId ? deIds([filterVendedorId]) : undefined
     }
 
-    const whereClause = filterConditions.length > 0
-      ? and(baseCondition, ...filterConditions)
-      : baseCondition
+    // Una conversación puntual (link, notificación, ficha): se muestra aunque no
+    // esté entre las cargadas, con el mismo permiso que para abrirla.
+    const unaConv = sp.get('conversation')
+    const unLead = sp.get('lead')
+    const suelta = (unaConv || unLead) && !sp.has('filter')
+    if ((unaConv && !esUuid(unaConv)) || (unLead && !esUuid(unLead))) {
+      return NextResponse.json({ error: 'Conversación inválida' }, { status: 400 })
+    }
+
+    const busqueda = sp.get('search')?.trim().slice(0, 200)
+    const condiciones: (SQL | undefined)[] = [
+      suelta ? undefined : baseCondition,
+      suelta ? (esVentas || ctx ? or(mios, ctx ? sql`${effectiveOwner} IS NULL` : undefined, ctx ? deIds(ctx.agentesVisibles) : undefined) : undefined) : condicionPestana(filter),
+      unaConv ? eq(conversations.id, unaConv) : undefined,
+      unLead ? eq(conversations.leadId, unLead) : undefined,
+      sp.get('sinLeer') === 'true' ? sql`${conversations.unreadCount} > 0` : undefined,
+      busqueda ? condicionBusquedaConversacion(busqueda) : undefined,
+    ]
+    const whereClause = and(...condiciones)
+
+    // Cantidades de las pestañas y de los no leídos, en una sola consulta
+    if (sp.get('conteos') === 'true') {
+      const cuenta = (cond: SQL | undefined) => sql<number>`(count(*) FILTER (WHERE ${cond ?? sql`true`}))::int`
+      const sinLeer = sql`${conversations.unreadCount} > 0`
+      const [fila] = await db
+        .select({
+          mine: cuenta(condicionPestana('mine')),
+          unassigned: cuenta(condicionPestana('unassigned')),
+          all: cuenta(condicionPestana('all')),
+          mineSinLeer: cuenta(and(condicionPestana('mine'), sinLeer)),
+          unassignedSinLeer: cuenta(and(condicionPestana('unassigned'), sinLeer)),
+          allSinLeer: cuenta(and(condicionPestana('all'), sinLeer)),
+        })
+        .from(conversations)
+        .leftJoin(leads, eq(conversations.leadId, leads.id))
+        .leftJoin(clientes, eq(conversations.clienteId, clientes.id))
+        .where(baseCondition)
+      return NextResponse.json({ data: fila })
+    }
 
     // Total de no leídos para la burbuja del menú. Cuenta TODO lo que el
     // usuario puede ver en su inbox sin importar la pestaña: ventas lo suyo,
@@ -93,20 +111,7 @@ export async function GET(req: NextRequest) {
     const soloNoLeidos = sp.get('soloNoLeidos') === 'true'
     const listaNoLeidos = sp.get('noLeidos') === 'true'
     if (soloNoLeidos || listaNoLeidos) {
-      const alcance: ReturnType<typeof sql>[] = []
-      if (isRestrictedRole) {
-        alcance.push(sql`${effectiveOwner} = ${session.user.id}::uuid`)
-      } else if (session.user.role === 'gerente') {
-        const ctx = await getSessionContext(session.user)
-        if (ctx.agentesVisibles.length === 0) {
-          alcance.push(sql`${effectiveOwner} IS NULL`)
-        } else {
-          alcance.push(sql`(
-            ${effectiveOwner} IS NULL
-            OR ${effectiveOwner} = ANY(ARRAY[${sql.join(ctx.agentesVisibles.map((id) => sql`${id}::uuid`), sql`, `)}])
-          )`)
-        }
-      }
+      const alcance = esVentas ? [mios] : ctx ? [or(sql`${effectiveOwner} IS NULL`, deIds(ctx.agentesVisibles))] : []
       if (listaNoLeidos) {
         const rows = await db
           .select({
@@ -212,22 +217,11 @@ export async function GET(req: NextRequest) {
       .where(whereClause)
       // Siempre el mensaje más nuevo arriba (sin priorizar no leídos: un chat
       // con no leídos viejos no debe tapar al que acaba de escribir).
-      .orderBy(desc(conversations.lastMessageAt))
-      .limit(limit)
+      .orderBy(sql`${conversations.lastMessageAt} DESC NULLS LAST`, desc(conversations.id))
+      .limit(limit + 1)
       .offset((page - 1) * limit)
 
-    const [countRow] = await db
-      .select({ total: sql<number>`count(*)::int` })
-      .from(conversations)
-      .leftJoin(leads, eq(conversations.leadId, leads.id))
-      .leftJoin(contacts, eq(leads.contactId, contacts.id))
-      .leftJoin(clientes, eq(conversations.clienteId, clientes.id))
-      .where(whereClause)
-
-    const total = countRow?.total ?? 0
-    const totalPages = Math.max(1, Math.ceil(total / limit))
-
-    return NextResponse.json({ data: rows, page, limit, total, totalPages })
+    return NextResponse.json({ data: rows.slice(0, limit), page, limit, hayMas: rows.length > limit })
   } catch (err) {
     const { message, status } = toApiError(err)
     return NextResponse.json({ error: message }, { status })

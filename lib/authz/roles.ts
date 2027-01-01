@@ -67,3 +67,6 @@ export function esRolReparto(role: string | null | undefined): boolean {
 export function tieneFlujoMetodoEntrega(role: string | null | undefined): boolean {
   return esRolTipoAgent(role) || role === 'admin' || role === 'gerente'
 }
+
+/** Roles que trabajan con leads y clientes: su pantalla de inicio es Hoy. */
+export const ROLES_CON_HOY: ReadonlySet<string> = new Set(['admin', 'gerente', 'agent', 'vendedor', 'rtv'])

@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { EmbudoStats, CohorteSemanal, ClienteEnRiesgo } from '@/lib/admin/embudo.service'
+import { esRolVentas } from '@/lib/authz/roles'
+import { paramsAlcance, useUsuariosDashboard } from './consultas'
 import {
   type Granularidad,
-  type Rango,
   getRango,
   getRangoAnterior,
   navegar,
@@ -19,13 +20,6 @@ interface Props {
   granularidad: Granularidad
   territorioId?: string
   gerenteId?: string
-}
-
-interface VendedorOption {
-  id: string
-  name: string | null
-  email: string
-  role: string
 }
 
 // ─── Subcomponentes ─────────────────────────────────────────────────────────
@@ -245,7 +239,7 @@ export default function EmbudoSection({ granularidad, territorioId, gerenteId }:
   // Se inicializa en el mount para evitar mismatch de hidratación SSR/CSR.
   const [ancla, setAncla] = useState<Date | null>(null)
   const [vendedorId, setVendedorId] = useState('')
-  const [vendedores, setVendedores] = useState<VendedorOption[]>([])
+  const vendedores = (useUsuariosDashboard().data ?? []).filter((u) => esRolVentas(u.role))
 
   const [stats, setStats] = useState<EmbudoStats | null>(null)
   const [statsPrev, setStatsPrev] = useState<EmbudoStats | null>(null)
@@ -269,15 +263,7 @@ export default function EmbudoSection({ granularidad, territorioId, gerenteId }:
     setAncla(getRango(granularidad, new Date()).desde)
   }, [granularidad])
 
-  // Lista de vendedores/agentes (una sola vez).
-  useEffect(() => {
-    void fetch('/api/users?role=vendedor,agent,rtv')
-      .then(async (r) => (r.ok ? ((await r.json()) as { data: VendedorOption[] }).data : []))
-      .then((data) => setVendedores(data))
-      .catch(() => setVendedores([]))
-  }, [])
-
-  // Carga de datos: período actual + anterior en paralelo.
+  // Carga de datos: período actual y anterior en un solo pedido.
   useEffect(() => {
     if (!ancla) return
     let cancelled = false
@@ -287,22 +273,18 @@ export default function EmbudoSection({ granularidad, territorioId, gerenteId }:
     const rango = getRango(granularidad, ancla)
     const prev = getRangoAnterior(granularidad, rango)
 
-    const buildUrl = (r: Rango) => {
-      const qs = new URLSearchParams({ desde: toYmd(r.desde), hasta: toYmd(r.hasta) })
-      if (territorioId) qs.set('territorioId', territorioId)
-      else if (gerenteId) qs.set('gerenteId', gerenteId)
-      if (vendedorId) qs.set('vendedorId', vendedorId)
-      return `/api/admin/embudo?${qs.toString()}`
-    }
+    const qs = new URLSearchParams(paramsAlcance({
+      desde: toYmd(rango.desde), hasta: toYmd(rango.hasta),
+      anteriorDesde: toYmd(prev.desde), anteriorHasta: toYmd(prev.hasta),
+    }, { territorioId, gerenteId }))
+    if (vendedorId) qs.set('vendedorId', vendedorId)
 
-    const fetchEmbudo = async (r: Rango): Promise<EmbudoStats> => {
-      const res = await fetch(buildUrl(r))
-      if (!res.ok) throw new Error('Error al cargar el embudo')
-      return ((await res.json()) as { data: EmbudoStats }).data
-    }
-
-    Promise.all([fetchEmbudo(rango), fetchEmbudo(prev)])
-      .then(([cur, prv]) => {
+    fetch(`/api/admin/embudo?${qs.toString()}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Error al cargar el embudo')
+        return (await res.json()) as { data: EmbudoStats; anterior: EmbudoStats }
+      })
+      .then(({ data: cur, anterior: prv }) => {
         if (cancelled) return
         setStats(cur)
         setStatsPrev(prv)

@@ -50,7 +50,7 @@ function Tabla({ filas, detalle = false }: { filas: FilaFuente[]; detalle?: bool
               <td className="py-2 pl-3 text-right tabular-nums font-medium">{f.leads}</td>
               {PASOS.map((p) => (
                 <td key={p.clave} className="py-2 pl-3 text-right tabular-nums whitespace-nowrap">
-                  {f[p.clave]} <span className="text-xs text-muted-foreground">{pct(f[p.clave] / f.leads, 0)}</span>
+                  {f[p.clave]} <span className="text-xs text-muted-foreground">{f.leads ? pct(f[p.clave] / f.leads, 0) : ''}</span>
                 </td>
               ))}
               <td className="py-2 pl-3 text-right tabular-nums">{money(f.vendido)}</td>

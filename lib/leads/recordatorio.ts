@@ -25,7 +25,7 @@ export const ATAJOS_RECORDATORIO: ReadonlyArray<{ value: AtajoRecordatorio; labe
   { value: 'mes', label: 'En un mes' },
 ]
 
-/** Fila que devuelve GET /api/leads/recordatorios (popup y Mi día). */
+/** Fila de GET /api/hoy (pantalla Hoy). */
 export type RecordatorioHoy = {
   leadId: string
   nombre: string
@@ -106,9 +106,4 @@ export function textoRecordatorio(fecha: string, nota: string | null): string {
 /** Nota de sistema al darlo por cumplido. */
 export function textoRecordatorioCumplido(fecha: string, nota: string | null): string {
   return `Recordatorio cumplido (${formatFechaAR(fecha)}${nota ? `: ${nota}` : ''})`
-}
-
-/** Clave de localStorage: el popup se muestra una vez por día y por usuario. */
-export function clavePopupVisto(userId: string, hoy: string): string {
-  return `recordatorios-popup-visto:${userId}:${hoy}`
 }

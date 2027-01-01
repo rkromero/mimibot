@@ -1112,7 +1112,7 @@ export default function ClienteDetail({ id }: Props) {
             />
           </div>
           <div className="lg:col-span-3 space-y-6">
-            {leadId && <Pestanas leadId={leadId} primera="Pedidos y cuenta" enMails={enMails} onCambio={setEnMails} className="h-10 border-b border-border" />}
+            {leadId && <Pestanas leadId={leadId} opciones={[['cuenta', 'Pedidos y cuenta'], ['mails', 'Mails']]} activa={enMails ? 'mails' : 'cuenta'} onCambio={(p) => setEnMails(p === 'mails')} className="h-10 border-b border-border" />}
             {leadId && enMails && (
               <div className="h-[calc(100dvh-7rem)] min-h-[480px] overflow-hidden rounded-lg border border-border bg-card"><PanelMails leadId={leadId} /></div>
             )}

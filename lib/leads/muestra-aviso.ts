@@ -34,7 +34,7 @@ export function muestraRequiereAviso(metodoEntrega: string | null | undefined): 
   return metodoEntrega !== 'retiro_fabrica'
 }
 
-/** Fila que devuelve GET /api/leads/muestras-pendientes (popup y Mi día). */
+/** Fila de GET /api/hoy (pantalla Hoy). */
 export type MuestraPendienteAviso = {
   leadId: string
   nombre: string
@@ -95,9 +95,4 @@ export function nombreArchivoGuia(pedidoId: string, mime: string): string {
 /** Mismo nº corto que usa la nota de "muestra entregada" en la actividad del lead. */
 export function numeroPedidoCorto(pedidoId: string): string {
   return pedidoId.slice(-8).toUpperCase()
-}
-
-/** Clave de sessionStorage para no repetir el popup de muestras sin avisar en la misma sesión. */
-export function claveMuestrasPopupVisto(userId: string): string {
-  return `muestras-sin-avisar:${userId}`
 }
