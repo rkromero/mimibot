@@ -6,6 +6,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { todayStrAR, formatFechaInstanteAR, fechaISO_AR } from '@/lib/dates'
+import { esMes, etiquetaPeriodo, periodosRapidos, rangoPeriodoAR } from '@/lib/gastos/periodo'
+import ChipFilter from '@/components/shared/ChipFilter'
+import SelectorMes from '@/components/shared/SelectorMes'
 import DataTable, { type DataTableColumn } from '@/components/data-table/DataTable'
 import ConfirmDeleteModal from '@/components/shared/ConfirmDeleteModal'
 import { useToast } from '@/components/shared/ToastProvider'
@@ -86,8 +89,11 @@ export default function GastosPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
 
-  // Mes y categoría en la URL: sobreviven a navegar y volver
-  const [mes, setMes] = useUrlParam('mes', todayStrAR().slice(0, 7))
+  // Período ('2026-12' o 'ultimos-30') y categoría en la URL: sobreviven a navegar y volver
+  const mesActual = todayStrAR().slice(0, 7)
+  const [mesUrl, setMes] = useUrlParam('mes', mesActual)
+  const rangoUrl = rangoPeriodoAR(mesUrl)
+  const mes = rangoUrl ? mesUrl : mesActual
   const [filterCategoria, setFilterCategoria] = useUrlParam('categoriaId')
   const [showModal, setShowModal] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -369,13 +375,7 @@ export default function GastosPage() {
         <div className="flex items-center justify-between mb-4 md:mb-6 flex-wrap gap-3">
           <h1 className="text-xl font-semibold text-foreground">Gastos</h1>
           <div className="flex items-center gap-2">
-            <input
-              type="month"
-              value={mes}
-              onChange={(e) => e.target.value && setMes(e.target.value)}
-              className="px-3 py-1.5 text-sm rounded-md border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-              aria-label="Mes"
-            />
+            <SelectorMes value={mes} onChange={setMes} />
             <button
               onClick={openCreate}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 transition-colors"
@@ -386,10 +386,19 @@ export default function GastosPage() {
           </div>
         </div>
 
-        {/* Resumen del mes */}
+        <div className="mb-4">
+          <ChipFilter options={periodosRapidos()} value={mes} onChange={setMes} compactDesktop />
+          {rangoUrl && !esMes(mes) && (
+            <p className="text-xs text-muted-foreground px-1 mt-1">
+              Del {formatFechaInstanteAR(rangoUrl.desde)} al {formatFechaInstanteAR(new Date(rangoUrl.hasta.getTime() - 1))}
+            </p>
+          )}
+        </div>
+
+        {/* Resumen del período */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
           <div className="bg-card border border-border rounded-lg p-4">
-            <p className="text-xs text-muted-foreground">Total del mes</p>
+            <p className="text-xs text-muted-foreground">Total · {etiquetaPeriodo(mes)}</p>
             <p className="text-2xl font-bold text-foreground mt-1">{formatMoney(resumen?.total ?? '0')}</p>
           </div>
           <div className="bg-card border border-border rounded-lg p-4">
@@ -453,7 +462,7 @@ export default function GastosPage() {
           extraParams={extraParams}
           defaultPageSize={50}
           showSearch={false}
-          emptyMessage="No hay gastos registrados este mes"
+          emptyMessage="No hay gastos registrados en este período"
           renderMobileCard={(g) => (
             <div key={g.id} className="bg-card border border-border rounded-xl p-4">
               <div className="flex items-start justify-between gap-2">

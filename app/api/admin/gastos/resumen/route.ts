@@ -5,10 +5,10 @@ import { gastos, gastoCategorias } from '@/db/schema'
 import { eq, and, isNull, gte, lt, desc, sql } from 'drizzle-orm'
 import { requireAdmin } from '@/lib/authz'
 import { toApiError } from '@/lib/errors'
-import { rangoMesAR } from '@/lib/dates'
+import { rangoPeriodoAR } from '@/lib/gastos/periodo'
 
-// Resumen del mes: total general, por tipo (costo directo / gasto operativo)
-// y desglose por categoría — la vista con la que se controla el gasto mensual.
+// Resumen del período (un mes o los últimos N días): total general, por tipo (costo directo / gasto operativo)
+// y desglose por categoría — la vista con la que se controla el gasto.
 export async function GET(req: NextRequest) {
   try {
     const session = await auth()
@@ -17,8 +17,8 @@ export async function GET(req: NextRequest) {
 
     const mes = req.nextUrl.searchParams.get('mes')
     if (!mes) return NextResponse.json({ error: 'Falta el parámetro mes (YYYY-MM)' }, { status: 400 })
-    const rango = rangoMesAR(mes)
-    if (!rango) return NextResponse.json({ error: 'Mes inválido (YYYY-MM)' }, { status: 400 })
+    const rango = rangoPeriodoAR(mes)
+    if (!rango) return NextResponse.json({ error: 'Período inválido (YYYY-MM o ultimos-30/60/90)' }, { status: 400 })
 
     const porCategoria = await db
       .select({

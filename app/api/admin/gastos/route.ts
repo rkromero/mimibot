@@ -7,7 +7,8 @@ import { requireAdmin } from '@/lib/authz'
 import { toApiError } from '@/lib/errors'
 import { createGastoSchema } from '@/lib/validations/gastos'
 import { parsePagination } from '@/lib/api/pagination'
-import { parseFechaAR, rangoMesAR } from '@/lib/dates'
+import { parseFechaAR } from '@/lib/dates'
+import { rangoPeriodoAR } from '@/lib/gastos/periodo'
 
 export async function GET(req: NextRequest) {
   try {
@@ -24,8 +25,8 @@ export async function GET(req: NextRequest) {
 
     const conditions = [isNull(gastos.deletedAt)]
     if (mes) {
-      const rango = rangoMesAR(mes)
-      if (!rango) return NextResponse.json({ error: 'Mes inválido (YYYY-MM)' }, { status: 400 })
+      const rango = rangoPeriodoAR(mes)
+      if (!rango) return NextResponse.json({ error: 'Período inválido (YYYY-MM o ultimos-30/60/90)' }, { status: 400 })
       conditions.push(gte(gastos.fecha, rango.desde), lt(gastos.fecha, rango.hasta))
     }
     if (categoriaId) conditions.push(eq(gastos.categoriaId, categoriaId))
