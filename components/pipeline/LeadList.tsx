@@ -1,12 +1,13 @@
 'use client'
 
-import { format, formatDistanceToNow } from 'date-fns'
-import { es } from 'date-fns/locale'
+import { format } from 'date-fns'
 import { cn } from '@/lib/utils'
 import type { LeadWithContact, PipelineStage } from '@/types/db'
 import { formatFechaInstanteAR } from '@/lib/dates'
 import { labelMotivoPerdida } from '@/lib/leads/motivos-perdida'
 import { nombreLead } from '@/lib/clientes/nombre'
+import EsperaChip from './EsperaChip'
+import { montoCorto } from '@/lib/leads/monto-corto'
 import ArquetipoBadge from '@/components/shared/ArquetipoBadge'
 import AsignadoChip from '@/components/shared/AsignadoChip'
 
@@ -36,11 +37,6 @@ const sourceColors: Record<string, string> = {
   manual: 'bg-muted text-muted-foreground',
   whatsapp: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
   landing: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
-}
-
-function relativeContact(date: Date | null | undefined): string {
-  if (!date) return 'Sin contacto'
-  return formatDistanceToNow(date, { addSuffix: true, locale: es })
 }
 
 function motivoDe(lead: LeadWithContact): string {
@@ -79,7 +75,6 @@ export default function LeadList({ leads, stages, loading, onLeadClick, cierre, 
       <div className="md:hidden divide-y divide-border">
         {leads.map((lead) => {
           const stage = stages.find((s) => s.id === lead.stageId) ?? lead.stage
-          const lastContact = lead.lastContactedAt ? new Date(lead.lastContactedAt) : null
           const preview = lead.lastMessage?.body?.slice(0, 60) ?? null
           return (
             <div
@@ -118,20 +113,15 @@ export default function LeadList({ leads, stages, loading, onLeadClick, cierre, 
                   )}>
                     {nombreLead(lead.contact.name, lead.empresa).principal}
                   </span>
-                  {!lead.vistoAt && (
-                    <span className="shrink-0 px-1.5 py-0.5 rounded-full text-[11.5px] font-bold uppercase bg-emerald-500 text-white">
-                      Nuevo
-                    </span>
-                  )}
                   <div className="flex items-center gap-1.5 shrink-0">
                     {lead.unreadCount > 0 && (
                       <span className="text-[11.5px] font-bold text-primary-foreground bg-primary rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center tabular-nums">
                         {lead.unreadCount}
                       </span>
                     )}
-                    <span className="text-xs text-muted-foreground">
-                      {lastContact ? relativeContact(lastContact) : '—'}
-                    </span>
+                    {!!lead.montoPropuesta && (
+                      <span className="text-sm font-semibold text-foreground tabular-nums">{montoCorto(lead.montoPropuesta)}</span>
+                    )}
                   </div>
                 </div>
                 {nombreLead(lead.contact.name, lead.empresa).secundario && (
@@ -143,7 +133,10 @@ export default function LeadList({ leads, stages, loading, onLeadClick, cierre, 
                   {cierre ? `${cierre === 'ganado' ? 'Ganado' : 'Perdido'} el ${fechaCierre(lead)}` : stage?.name ?? '—'}
                 </p>
                 {cierre === 'perdido' && <p className="text-xs text-foreground mt-0.5 line-clamp-2">{motivoDe(lead)}</p>}
-                <ArquetipoBadge campos={lead.customFields} className="mt-1" />
+                <div className="flex flex-wrap items-center gap-1 mt-1 empty:hidden">
+                  {!lead.vistoAt && <span className="rounded px-1.5 py-0.5 text-xs font-semibold bg-emerald-600 text-white">Nuevo</span>}
+                  <EsperaChip lead={lead} />
+                </div>
                 {preview && (
                   <p className="text-xs text-muted-foreground mt-1 truncate">{preview}</p>
                 )}
@@ -177,6 +170,7 @@ export default function LeadList({ leads, stages, loading, onLeadClick, cierre, 
             <th className="text-left py-2.5 px-3 font-medium text-muted-foreground">{cierre === 'perdido' ? 'Motivo' : 'Etapa'}</th>
             <th className="text-left py-2.5 px-3 font-medium text-muted-foreground hidden md:table-cell">Agente</th>
             <th className="text-left py-2.5 px-3 font-medium text-muted-foreground hidden lg:table-cell">Fuente</th>
+            <th className="text-right py-2.5 px-3 font-medium text-muted-foreground">Propuesta</th>
             <th className="text-left py-2.5 px-3 font-medium text-muted-foreground hidden lg:table-cell">Ingreso</th>
             {cierre && (
               <th className="text-left py-2.5 px-3 font-medium text-muted-foreground">{cierre === 'ganado' ? 'Ganado el' : 'Perdido el'}</th>
@@ -230,6 +224,7 @@ export default function LeadList({ leads, stages, loading, onLeadClick, cierre, 
                       />
                     )}
                     <span className="text-muted-foreground text-xs">{stage?.name ?? '—'}</span>
+                    <EsperaChip lead={lead} className="ml-1 whitespace-nowrap" />
                   </span>
                   )}
                 </td>
@@ -240,6 +235,9 @@ export default function LeadList({ leads, stages, loading, onLeadClick, cierre, 
                   <span className={cn('px-2 py-0.5 rounded-full text-xs font-medium', sourceColors[lead.source] ?? sourceColors['manual'])}>
                     {sourceLabels[lead.source] ?? lead.source}
                   </span>
+                </td>
+                <td className="py-2.5 px-3 text-right font-medium text-foreground tabular-nums whitespace-nowrap">
+                  {lead.montoPropuesta ? montoCorto(lead.montoPropuesta) : ''}
                 </td>
                 <td className="py-2.5 px-3 text-muted-foreground text-xs hidden lg:table-cell">
                   {lead.createdAt ? format(new Date(lead.createdAt), 'dd/MM/yy') : '—'}

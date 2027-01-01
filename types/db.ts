@@ -37,6 +37,8 @@ export type LeadWithContact = Lead & {
   tags: Tag[]
   lastMessage: Pick<Message, 'body' | 'contentType' | 'sentAt' | 'direction'> | null
   unreadCount: number
+  /** Total de la última propuesta enviada (lib/leads/monto.ts) */
+  montoPropuesta?: number | null
   /** Solo en los cerrados: cuándo se ganó o se perdió */
   cierreAt?: Date | string | null
 }

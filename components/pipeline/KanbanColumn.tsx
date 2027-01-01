@@ -8,12 +8,15 @@ import ColumnaCerradaStat from './ColumnaCerradaStat'
 import type { PipelineStage, LeadWithContact } from '@/types/db'
 import type { LeadFilters } from '@/lib/validations/lead'
 import { cn } from '@/lib/utils'
+import { montoCorto } from '@/lib/leads/monto-corto'
 import { paramsDeFiltros } from './useLeadsCerrados'
 
 export type ColumnPage = {
   data: LeadWithContact[]
   hasMore: boolean
   total: number
+  /** Suma de la última propuesta de cada lead de la etapa */
+  monto: number
   nextCursor: string | null
 }
 
@@ -52,6 +55,7 @@ export default function KanbanColumn({ stage, filters, onLeadClick, isTargetColu
 
   const leads = query.data?.pages.flatMap((p) => p.data) ?? []
   const total = query.data?.pages[0]?.total ?? 0
+  const monto = query.data?.pages[0]?.monto ?? 0
 
   return (
     <div
@@ -63,12 +67,13 @@ export default function KanbanColumn({ stage, filters, onLeadClick, isTargetColu
     >
       {/* Header */}
       <div className="flex items-center justify-between px-3 h-10 border-b border-border shrink-0">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: stage.color }} />
           <span className="text-sm font-medium text-foreground truncate">{stage.name}</span>
         </div>
-        <span className="text-xs text-muted-foreground tabular-nums">
+        <span className="flex items-baseline gap-2 shrink-0 text-xs text-muted-foreground tabular-nums">
           {query.isLoading ? '...' : total}
+          {monto > 0 && <span className="text-sm font-semibold text-foreground" title="En propuestas enviadas">{montoCorto(monto)}</span>}
         </span>
       </div>
 

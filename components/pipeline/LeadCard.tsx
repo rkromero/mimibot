@@ -3,17 +3,15 @@
 import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { cn, relativeTime, formatPhone } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import AsignadoChip from '@/components/shared/AsignadoChip'
-import TagBadge from '@/components/shared/TagBadge'
 import ConfirmDeleteModal from '@/components/shared/ConfirmDeleteModal'
-import { Trash2, FlaskConical, ShoppingCart } from 'lucide-react'
-import { TAG_NUEVO_PEDIDO } from '@/lib/leads/tag-nombres'
-import ArquetipoBadge from '@/components/shared/ArquetipoBadge'
+import { Trash2 } from 'lucide-react'
 import GradoBadge from '@/components/shared/GradoBadge'
 import RecordatorioChip from '@/components/shared/RecordatorioChip'
-import { formatFechaInstanteAR } from '@/lib/dates'
-import { esperaAvisoMuestra } from '@/lib/leads/muestra-aviso'
+import { montoCorto } from '@/lib/leads/monto-corto'
+import { queSigue } from '@/lib/leads/que-sigue'
+import EsperaChip from './EsperaChip'
 import { useSession } from 'next-auth/react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { LeadWithContact } from '@/types/db'
@@ -25,22 +23,15 @@ type Props = {
   isDragging?: boolean
 }
 
-function messagePreview(lead: LeadWithContact): string {
-  if (!lead.lastMessage) return 'Sin mensajes'
-  const { body, contentType } = lead.lastMessage
-  if (contentType === 'image') return 'Imagen'
-  if (contentType === 'audio') return 'Audio'
-  if (contentType === 'video') return 'Video'
-  if (contentType === 'document') return 'Documento'
-  return body?.slice(0, 60) ?? ''
-}
-
 export default function LeadCard({ lead, onClick, isDragging }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging: isSortableDragging } =
     useSortable({ id: lead.id, data: { type: 'lead', stageId: lead.stageId } })
 
   const { data: session } = useSession()
   const isAdmin = session?.user?.role === 'admin'
+  const variosVendedores = isAdmin || session?.user?.role === 'gerente'
+  const nombre = nombreLead(lead.contact.name, lead.empresa)
+  const sigue = queSigue(lead)
   const queryClient = useQueryClient()
   const [showConfirm, setShowConfirm] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
@@ -102,101 +93,58 @@ export default function LeadCard({ lead, onClick, isDragging }: Props) {
           </button>
         )}
 
-        {/* Nombre + tiempo */}
-        <div className="flex items-start justify-between gap-1">
+        {/* Nombre y plata en juego */}
+        <div className="flex items-start justify-between gap-2">
           <span className="flex items-center gap-1.5 min-w-0">
-            <span className="text-sm font-medium text-foreground leading-tight truncate">
-              {nombreLead(lead.contact.name, lead.empresa).principal}
-            </span>
-            {!lead.vistoAt && (
-              <span className="shrink-0 px-1.5 py-0.5 rounded-full text-[11.5px] font-bold uppercase bg-emerald-500 text-white animate-pulse">
-                Nuevo
-              </span>
-            )}
+            <span className="text-sm font-semibold text-foreground leading-tight truncate">{nombre.principal}</span>
             <GradoBadge grado={lead.botGrado} score={lead.botScore} />
           </span>
-          {lead.lastMessage?.sentAt && (
-            <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
-              {relativeTime(lead.lastMessage.sentAt)}
+          {!!lead.montoPropuesta && (
+            <span
+              className={cn('shrink-0 text-sm font-semibold text-foreground leading-tight tabular-nums whitespace-nowrap', isAdmin && 'group-hover:pr-5')}
+              title="Total de la última propuesta enviada"
+            >
+              {montoCorto(lead.montoPropuesta)}
             </span>
           )}
         </div>
-        {/* Con empresa arriba, la persona va debajo */}
-        {nombreLead(lead.contact.name, lead.empresa).secundario && (
-          <span className="text-xs text-muted-foreground leading-tight truncate -mt-0.5">
-            {nombreLead(lead.contact.name, lead.empresa).secundario}
-          </span>
+        {nombre.secundario && (
+          <span className="text-xs text-muted-foreground leading-tight truncate -mt-0.5">{nombre.secundario}</span>
         )}
 
-        {/* Tipo de cliente: lo pone el sistema al salir la propuesta */}
-        <ArquetipoBadge campos={lead.customFields} />
+        {/* Estado: si es nuevo y en qué está la charla */}
+        <div className="flex flex-wrap items-center gap-1">
+          {!lead.vistoAt && (
+            <span className="rounded px-1.5 py-0.5 text-xs font-semibold bg-emerald-600 text-white">Nuevo</span>
+          )}
+          <EsperaChip lead={lead} />
+        </div>
 
-        {/* Muestra CDA entregada — fecha visible en la card para seguimiento rápido;
-            "Sin avisar" mientras falte mandarle al cliente la guía de envío */}
-        {lead.muestraEntregadaAt && (
-          <span className="flex items-center gap-1 self-start">
-            <span
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12.65px] font-medium bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
-              title={`Muestra entregada el ${formatFechaInstanteAR(lead.muestraEntregadaAt)}`}
-            >
-              <FlaskConical size={11} />
-              Muestra {formatFechaInstanteAR(lead.muestraEntregadaAt, true)}
-            </span>
-            {esperaAvisoMuestra(lead) && (
-              <span
-                className="inline-flex items-center px-1.5 py-0.5 rounded text-[11.5px] font-bold uppercase bg-purple-600 text-white"
-                title="Falta avisarle al cliente que salió la muestra"
-              >
-                Sin avisar
-              </span>
+        {/* Lo que ya está anotado para hacer */}
+        {sigue && (
+          <div className="flex items-center gap-1.5 min-w-0 text-xs text-foreground">
+            <span className="text-muted-foreground shrink-0">Sigue:</span>
+            {sigue.tipo === 'llamada' && lead.recordatorioAt && (
+              <RecordatorioChip fecha={lead.recordatorioAt} nota={lead.recordatorioNota} />
             )}
-          </span>
-        )}
-
-        {/* El bot tomó las cantidades del primer pedido: falta cargarlo y mandar la proforma */}
-        {lead.tags.some((t) => t.name === TAG_NUEVO_PEDIDO) && (
-          <span
-            className="inline-flex items-center gap-1 self-start px-1.5 py-0.5 rounded text-[11.5px] font-bold uppercase bg-emerald-600 text-white"
-            title="El cliente decidió el primer pedido por el chat: cargalo y mandale la proforma"
-          >
-            <ShoppingCart size={11} />
-            Nuevo pedido
-          </span>
-        )}
-
-        {/* Recordatorio de llamada: cuándo hay que volver a hablarle */}
-        {lead.recordatorioAt && (
-          <RecordatorioChip fecha={lead.recordatorioAt} nota={lead.recordatorioNota} className="self-start" />
-        )}
-
-        {/* Teléfono */}
-        {lead.contact.phone && (
-          <span className="text-xs text-muted-foreground">
-            {formatPhone(lead.contact.phone)}
-          </span>
-        )}
-
-        {/* Último mensaje */}
-        <p className="text-xs text-muted-foreground leading-snug line-clamp-2">
-          {messagePreview(lead)}
-        </p>
-
-        {/* Footer: agente + tags + no leídos */}
-        <div className="flex items-center justify-between gap-1 mt-0.5">
-          <div className="flex items-center gap-1 flex-wrap">
-            {lead.tags.filter((t) => t.name !== TAG_NUEVO_PEDIDO).slice(0, 3).map((tag) => (
-              <TagBadge key={tag.id} tag={tag} />
-            ))}
+            <span className="truncate">{sigue.texto}</span>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+        )}
+
+        {/* De quién es (el vendedor solo ve los suyos) y no leídos */}
+        {(variosVendedores || lead.unreadCount > 0) && (
+          <div className="flex items-center justify-between gap-1.5">
+            {variosVendedores ? <AsignadoChip nombre={lead.assignedUser?.name} color={lead.assignedUser?.avatarColor} /> : <span />}
             {lead.unreadCount > 0 && (
-              <span className="text-xs font-medium text-primary-foreground bg-primary rounded-full px-1.5 py-0.5 min-w-[18px] text-center tabular-nums">
+              <span
+                className="text-xs font-medium text-primary-foreground bg-primary rounded-full px-1.5 py-0.5 min-w-[18px] text-center tabular-nums"
+                aria-label={`${lead.unreadCount} sin leer`}
+              >
                 {lead.unreadCount > 99 ? '99+' : lead.unreadCount}
               </span>
             )}
-            <AsignadoChip nombre={lead.assignedUser?.name} color={lead.assignedUser?.avatarColor} />
           </div>
-        </div>
+        )}
       </div>
 
       {showConfirm && (

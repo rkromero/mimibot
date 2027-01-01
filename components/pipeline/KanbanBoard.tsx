@@ -228,12 +228,14 @@ export default function KanbanBoard({ stages, user }: Props) {
           ...old,
           pages: old.pages.map((p, i) =>
             i === 0
-              ? { ...p, data: p.data.filter((l) => l.id !== leadId), total: Math.max(0, p.total - 1) }
+              ? { ...p, data: p.data.filter((l) => l.id !== leadId), total: Math.max(0, p.total - 1), monto: p.monto - (found.lead.montoPropuesta ?? 0) }
               : { ...p, data: p.data.filter((l) => l.id !== leadId) },
           ),
         }
       },
     )
+
+    const targetEsTerminal = stages.find((s) => s.id === targetStageId)?.isTerminal
 
     // Optimistic: prepend to target column first page
     queryClient.setQueryData<InfiniteData<ColumnPage>>(
@@ -244,7 +246,7 @@ export default function KanbanBoard({ stages, user }: Props) {
           ...old,
           pages: old.pages.map((p, i) =>
             i === 0
-              ? { ...p, data: [movedLead, ...p.data], total: p.total + 1 }
+              ? { ...p, data: [movedLead, ...p.data], total: p.total + 1, monto: targetEsTerminal ? p.monto : p.monto + (found.lead.montoPropuesta ?? 0) }
               : p,
           ),
         }

@@ -6,6 +6,7 @@ import { addDaysStrAR, formatFechaAR, todayStrAR } from '@/lib/dates'
 import { FUENTES_DESDE, noAntesDeFuentes } from '@/lib/fuentes/desde'
 import type { FilaFuente, InformeFuentes } from '@/lib/fuentes/informe'
 import { money, pct } from '@/components/admin/tablero/formato'
+import GastoPublicidad from './GastoPublicidad'
 
 /** Con menos leads que esto, el porcentaje cambia mucho por uno o dos casos. */
 const MINIMO_CONFIABLE = 30
@@ -32,6 +33,9 @@ function Tabla({ filas, detalle = false }: { filas: FilaFuente[]; detalle?: bool
             <th className="text-right font-medium pb-2 pl-3">Leads</th>
             {PASOS.map((p) => <th key={p.clave} className="text-right font-medium pb-2 pl-3">{p.label}</th>)}
             <th className="text-right font-medium pb-2 pl-3">Vendido</th>
+            {!detalle && <th className="text-right font-medium pb-2 pl-3">Gastado</th>}
+            {!detalle && <th className="text-right font-medium pb-2 pl-3">Por lead</th>}
+            {!detalle && <th className="text-right font-medium pb-2 pl-3">Por cliente</th>}
           </tr>
         </thead>
         <tbody>
@@ -50,6 +54,13 @@ function Tabla({ filas, detalle = false }: { filas: FilaFuente[]; detalle?: bool
                 </td>
               ))}
               <td className="py-2 pl-3 text-right tabular-nums">{money(f.vendido)}</td>
+              {!detalle && <td className="py-2 pl-3 text-right tabular-nums">{f.gasto === null ? '—' : money(f.gasto)}</td>}
+              {!detalle && <td className="py-2 pl-3 text-right tabular-nums">{f.gasto === null || f.leads === 0 ? '—' : money(f.gasto / f.leads)}</td>}
+              {!detalle && (
+                <td className="py-2 pl-3 text-right tabular-nums font-medium">
+                  {f.gasto === null ? '—' : f.compraron > 0 ? money(f.gasto / f.compraron) : 'ninguno compró'}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -104,9 +115,12 @@ export default function FuentesView() {
             {error instanceof Error ? error.message : 'No se pudo cargar el informe'}
           </div>
         ) : data.fuentes.length === 0 ? (
+          <>
+          <GastoPublicidad gastos={data.gastos} />
           <div className="bg-card border border-border rounded-lg p-6 text-center text-sm text-muted-foreground">
             Todavía no entraron leads en este período. El informe cuenta desde el {formatFechaAR(FUENTES_DESDE)}.
           </div>
+          </>
         ) : (
           <>
             <section className="bg-card border border-border rounded-lg p-4">
@@ -116,6 +130,7 @@ export default function FuentesView() {
                 {MINIMO_CONFIABLE} leads, el porcentaje todavía no alcanza para comparar.
               </p>
             </section>
+            <GastoPublicidad gastos={data.gastos} />
             {data.campanias.length > 0 && (
               <section className="bg-card border border-border rounded-lg p-4">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Por campaña y anuncio</p>

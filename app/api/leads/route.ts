@@ -9,6 +9,7 @@ import { toApiError } from '@/lib/errors'
 import { todayStrAR } from '@/lib/dates'
 import { condicionBusquedaLead } from '@/lib/clientes/busqueda'
 import { esRolVentas } from '@/lib/authz/roles'
+import { montoPropuestaSql } from '@/lib/leads/monto'
 import { asegurarConversacionLead } from '@/lib/inbox/conversacion-lead'
 import { enviarAperturaLead, type ResultadoApertura } from '@/lib/leads/apertura'
 
@@ -142,7 +143,10 @@ export async function GET(req: NextRequest) {
 
       // Count without cursor for accurate total
       const [countRow] = await db
-        .select({ total: sql<number>`count(*)::int` })
+        .select({
+          total: sql<number>`count(*)::int`,
+          monto: etapa?.isTerminal ? sql<number>`0` : sql<number>`COALESCE(sum(${montoPropuestaSql()}), 0)::float8`,
+        })
         .from(leads)
         .innerJoin(contacts, eq(leads.contactId, contacts.id))
         .where(and(...conditions))
@@ -165,6 +169,7 @@ export async function GET(req: NextRequest) {
         .select({
           lead: leads,
           fechaOrden,
+          montoPropuesta: montoPropuestaSql(),
           contact: contacts,
           stage: pipelineStages,
           assignedUser: {
@@ -190,7 +195,7 @@ export async function GET(req: NextRequest) {
           messages,
           sql`${messages.id} = (
             SELECT id FROM messages
-            WHERE conversation_id = ${conversations.id}
+            WHERE conversation_id = ${conversations.id} AND content_type <> 'internal_note'
             ORDER BY sent_at DESC LIMIT 1
           )`,
         )
@@ -222,6 +227,7 @@ export async function GET(req: NextRequest) {
 
       const data = page.map((r) => ({
         ...r.lead,
+        montoPropuesta: r.montoPropuesta,
         cierreAt: etapa?.isTerminal ? r.fechaOrden : null,
         contact: r.contact,
         stage: r.stage,
@@ -238,7 +244,7 @@ export async function GET(req: NextRequest) {
           : null,
       }))
 
-      return NextResponse.json({ data, hasMore, total, nextCursor })
+      return NextResponse.json({ data, hasMore, total, monto: countRow?.monto ?? 0, nextCursor })
     }
 
     // ── Board / list view: return all matching open leads ───────
@@ -247,6 +253,7 @@ export async function GET(req: NextRequest) {
     const query = db
       .select({
         lead: leads,
+        montoPropuesta: montoPropuestaSql(),
         contact: contacts,
         stage: pipelineStages,
         assignedUser: {
@@ -269,7 +276,7 @@ export async function GET(req: NextRequest) {
         messages,
         sql`${messages.id} = (
           SELECT id FROM messages
-          WHERE conversation_id = ${conversations.id}
+          WHERE conversation_id = ${conversations.id} AND content_type <> 'internal_note'
           ORDER BY sent_at DESC LIMIT 1
         )`,
       )
@@ -305,6 +312,7 @@ export async function GET(req: NextRequest) {
 
     const data = result.map((r) => ({
       ...r.lead,
+      montoPropuesta: r.montoPropuesta,
       contact: r.contact,
       stage: r.stage,
       assignedUser: r.assignedUser,

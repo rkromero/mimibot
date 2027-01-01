@@ -673,6 +673,13 @@
       "when": 1798716585588,
       "tag": "0095_recompra_pospuesta",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798716645588,
+      "tag": "0096_gasto_publicidad",
+      "breakpoints": true
     }
   ]
 }
